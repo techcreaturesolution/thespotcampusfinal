@@ -16,6 +16,19 @@ export const STATUS = {
   DEACTIVE: "0",
 };
 
+export const COMPANY_VERIFICATION_STATUS = {
+  PENDING: "Pending",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
+export const normalizeCompanyVerificationStatus = (value) => {
+  if (value === "0" || value === "Pending") return COMPANY_VERIFICATION_STATUS.PENDING;
+  if (value === "1" || value === "Approved") return COMPANY_VERIFICATION_STATUS.APPROVED;
+  if (value === "Rejected") return COMPANY_VERIFICATION_STATUS.REJECTED;
+  return value;
+};
+
 export const SORT_BY = {
   NEWEST_FIRST: "newest",
   OLDEST_FIRST: "oldest",

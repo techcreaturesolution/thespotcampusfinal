@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { STATUS } from "../../utils/constants.js";
+import { STATUS, COMPANY_VERIFICATION_STATUS } from "../../utils/constants.js";
 
 const CompanySchema = new mongoose.Schema(
   {
@@ -26,7 +26,8 @@ const CompanySchema = new mongoose.Schema(
     },
     company_verified: {
       type: String,
-      default: STATUS.DEACTIVE,
+      enum: ["Pending", "Approved", "Rejected", "0", "1"],
+      default: COMPANY_VERIFICATION_STATUS.PENDING,
     },
     company_status: {
       type: String,

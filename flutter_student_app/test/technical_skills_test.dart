@@ -32,7 +32,7 @@ class _FakeTechnicalSkillsService extends TechnicalSkillsService {
   bool get isLoading => false;
 
   @override
-  Future<void> loadMySkills() async {}
+  Future<void> loadMySkills({String proficiencyFilter = '', String sortBy = 'display_order'}) async {}
 }
 
 void main() {
