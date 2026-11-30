@@ -5,6 +5,7 @@ import tbl_company from "../company/company.model.js";
 import tbl_college from "../college/college.model.js";
 import tbl_university from "../university/university.model.js";
 import tbl_tpo from "../tpo/tpo.model.js";
+import tbl_user from "./user.model.js";
 import tbl_password_reset from "./passwordReset.model.js";
 import { hashPassword, comparePassword } from "../../utils/passwordUtils.js";
 import { createJWT } from "../../utils/tokenUtils.js";
@@ -102,6 +103,9 @@ const findUserByEmail = async (email) => {
 
   user = await tbl_tpo.findOne({ tpo_email: emailRegex });
   if (user) return { user, role: "TPO", emailField: "tpo_email", passwordField: "tpo_password" };
+
+  user = await tbl_user.findOne({ normalized_email: email.trim().toLowerCase() });
+  if (user) return { user, role: "Recruiter", emailField: "email", passwordField: "password" };
 
   return null;
 };

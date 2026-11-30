@@ -6,6 +6,8 @@ import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
 import crypto from "crypto";
 import { RecruitmentSubscription } from "../subscription/subscription.model.js";
+import { RECRUITER_PERMISSIONS } from "../../utils/constants.js";
+import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
 
 const generateRoomId = () => `room_${crypto.randomBytes(8).toString("hex")}`;
 
@@ -53,6 +55,12 @@ const autoExpirePastInterviews = async (query) => {
 // Schedule an interview
 export const scheduleInterview = async (req, res) => {
   try {
+    const ctx = await resolveCompanyRecruitmentActor(req.user, {
+      requiredPermission: RECRUITER_PERMISSIONS.SCHEDULE_INTERVIEWS,
+      mode: "write",
+    });
+    const effectiveCompanyId = ctx.effectiveCompanyId || req.user.userId;
+
     const {
       job_id, round_id, student_id, scheduled_at,
       duration_minutes, interview_mode,
@@ -63,7 +71,7 @@ export const scheduleInterview = async (req, res) => {
 
     // Subscription check & increment
     const activeSub = await RecruitmentSubscription.findOne({
-      company_id: req.user.userId,
+      company_id: effectiveCompanyId,
       status: "Paid",
       is_active: true,
       expires_at: { $gt: new Date() },
@@ -72,7 +80,7 @@ export const scheduleInterview = async (req, res) => {
     if (activeSub) {
       const maxAllowed = activeSub.plan_id?.features?.max_interviews_per_month || 50;
       const actualCount = await tbl_interview.countDocuments({
-        company_id: req.user.userId,
+        company_id: effectiveCompanyId,
         createdAt: { $gte: activeSub.starts_at },
       });
 
@@ -89,7 +97,8 @@ export const scheduleInterview = async (req, res) => {
       job_id,
       round_id,
       student_id,
-      company_id: req.user.userId,
+      company_id: effectiveCompanyId,
+      scheduled_by_user_id: req.user.userId,
       interview_mode: interview_mode || "video_conference",
       scheduled_at,
       duration_minutes: duration_minutes || 60,
@@ -120,12 +129,18 @@ export const scheduleInterview = async (req, res) => {
 // Schedule interviews in bulk
 export const bulkScheduleInterviews = async (req, res) => {
   try {
+    const ctx = await resolveCompanyRecruitmentActor(req.user, {
+      requiredPermission: RECRUITER_PERMISSIONS.SCHEDULE_INTERVIEWS,
+      mode: "write",
+    });
+    const effectiveCompanyId = ctx.effectiveCompanyId || req.user.userId;
+
     const { job_id, round_id, interviews } = req.body;
     const created = [];
 
     // Subscription check for bulk schedule
     const activeSub = await RecruitmentSubscription.findOne({
-      company_id: req.user.userId,
+      company_id: effectiveCompanyId,
       status: "Paid",
       is_active: true,
       expires_at: { $gt: new Date() },
@@ -134,7 +149,7 @@ export const bulkScheduleInterviews = async (req, res) => {
     if (activeSub) {
       const maxAllowed = activeSub.plan_id?.features?.max_interviews_per_month || 50;
       const actualCount = await tbl_interview.countDocuments({
-        company_id: req.user.userId,
+        company_id: effectiveCompanyId,
         createdAt: { $gte: activeSub.starts_at }
       });
 
@@ -153,7 +168,8 @@ export const bulkScheduleInterviews = async (req, res) => {
         job_id,
         round_id,
         student_id: item.student_id,
-        company_id: req.user.userId,
+        company_id: effectiveCompanyId,
+        scheduled_by_user_id: req.user.userId,
         interview_mode: item.interview_mode || "video_conference",
         scheduled_at: item.scheduled_at,
         duration_minutes: item.duration_minutes || 60,
@@ -185,12 +201,18 @@ export const bulkScheduleInterviews = async (req, res) => {
 // Get interviews for a job round (company view)
 export const getJobInterviews = async (req, res) => {
   try {
+    const ctx = await resolveCompanyRecruitmentActor(req.user, {
+      requiredPermission: RECRUITER_PERMISSIONS.VIEW_COMPANY_RECRUITMENT,
+      mode: "read",
+    });
+    const effectiveCompanyId = ctx.effectiveCompanyId || req.user.userId;
+
     const { jobId } = req.params;
     const { round_id } = req.query;
 
-    await autoExpirePastInterviews({ job_id: jobId, company_id: req.user.userId });
+    await autoExpirePastInterviews({ job_id: jobId, company_id: effectiveCompanyId });
 
-    const query = { job_id: jobId, company_id: req.user.userId };
+    const query = { job_id: jobId, company_id: effectiveCompanyId };
     if (round_id) query.round_id = round_id;
 
     const interviews = await tbl_interview
@@ -201,7 +223,7 @@ export const getJobInterviews = async (req, res) => {
 
     res.status(StatusCodes.OK).json({ interviews });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    res.status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
 };
 
@@ -371,23 +393,35 @@ export const cancelInterview = async (req, res) => {
 // Get all interviews for company
 export const getAllCompanyInterviews = async (req, res) => {
   try {
-    await autoExpirePastInterviews({ company_id: req.user.userId });
+    const ctx = await resolveCompanyRecruitmentActor(req.user, {
+      requiredPermission: RECRUITER_PERMISSIONS.VIEW_COMPANY_RECRUITMENT,
+      mode: "read",
+    });
+    const effectiveCompanyId = ctx.effectiveCompanyId || req.user.userId;
+
+    await autoExpirePastInterviews({ company_id: effectiveCompanyId });
 
     const interviews = await tbl_interview
-      .find({ company_id: req.user.userId })
+      .find({ company_id: effectiveCompanyId })
       .populate("student_id")
       .populate("job_id", "job_title job_position rounds")
       .sort("-scheduled_at");
 
     res.status(StatusCodes.OK).json({ interviews });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    res.status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
 };
 
 // Update / Reschedule an interview
 export const updateInterview = async (req, res) => {
   try {
+    const ctx = await resolveCompanyRecruitmentActor(req.user, {
+      requiredPermission: RECRUITER_PERMISSIONS.SCHEDULE_INTERVIEWS,
+      mode: "write",
+    });
+    const effectiveCompanyId = ctx.effectiveCompanyId || req.user.userId;
+
     const { id } = req.params;
     const { scheduled_at, duration_minutes, interview_mode } = req.body;
 
@@ -395,7 +429,7 @@ export const updateInterview = async (req, res) => {
     if (!interview) throw new NotFoundError(`No interview with id: ${id}`);
 
     // Verify ownership
-    if (interview.company_id.toString() !== req.user.userId) {
+    if (!ctx.isAdmin && interview.company_id.toString() !== effectiveCompanyId) {
       return res.status(StatusCodes.FORBIDDEN).json({ error: "Not authorized to update this interview" });
     }
 

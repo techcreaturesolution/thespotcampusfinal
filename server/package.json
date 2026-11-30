@@ -9,7 +9,7 @@
     "dev": "nodemon server.js",
     "seed": "node src/scripts/seed.js",
     "postinstall": "node install-chrome.js",
-    "test:node": "node --test tests/academicProfile.*.test.js tests/certifications.*.test.js tests/documents.*.test.js tests/internships.*.test.js tests/proficiency.*.test.js tests/profileCompleteness.*.test.js tests/profilePolicy.*.test.js tests/projectLinks.*.test.js tests/projects.*.test.js tests/resumeVersions.*.test.js tests/skills.*.test.js",
+    "test:node": "node --test tests/academicProfile.*.test.js tests/applicationDeadline.*.test.js tests/approvedStatus.*.test.js tests/certifications.*.test.js tests/closedStatus.*.test.js tests/companyActivity.*.test.js tests/companyContact.*.test.js tests/companyHiringHistory.*.test.js tests/companyLifecycle.*.test.js tests/companyMaster.*.test.js tests/companyPermissions.*.test.js tests/companyRecruiter.*.test.js tests/companyReminder.*.test.js tests/companySearch.*.test.js tests/documents.*.test.js tests/draftStatus.*.test.js tests/internshipLifecycle.*.test.js tests/internships.*.test.js tests/jobApprovalWorkflow.*.test.js tests/jobLifecycle.*.test.js tests/jobPublicationControls.*.test.js tests/jobResumeConfig.*.test.js tests/jobSearch.*.test.js tests/primaryRecruiter.*.test.js tests/proficiency.*.test.js tests/profileCompleteness.*.test.js tests/profilePolicy.*.test.js tests/projectLinks.*.test.js tests/projects.*.test.js tests/publishedStatus.*.test.js tests/resumeVersions.*.test.js tests/reviewStatus.*.test.js tests/skills.*.test.js",
     "test:vitest": "vitest run tests/security.regression.test.js tests/auth_student_migration.test.js tests/company.security.test.js",
     "test": "npm run test:node && npm run test:vitest",
     "test:watch": "vitest",

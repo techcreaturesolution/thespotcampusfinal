@@ -7,6 +7,10 @@ import tbl_tpo from "../tpo/tpo.model.js";
 import tbl_resume from "../student/resume.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
+import { RECRUITER_PERMISSIONS } from "../../utils/constants.js";
+import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
+import { checkApplicationEligibility, parseJobDeadline } from "../job/jobLifecycle.service.js";
+import { resolveResumeForApplicationSubmission } from "../resumeVersions/jobResumeConfig.service.js";
 
 export const getAllApplications = async (req, res) => {
   try {
@@ -46,8 +50,16 @@ export const getAllApplications = async (req, res) => {
 export const createApplication = async (req, res) => {
   try {
     const job = await tbl_jobpost.findById(req.params.id);
-    if (!job || job.job_status === "0") {
-      return res.status(StatusCodes.BAD_REQUEST).json({ error: "This job opening is no longer accepting applications" });
+    if (!job) {
+      throw new NotFoundError(`No job with id: ${req.params.id}`);
+    }
+    const eligibility = checkApplicationEligibility(job, new Date());
+    if (!eligibility.eligible) {
+      return res.status(StatusCodes.CONFLICT).json({
+        code: eligibility.code,
+        error: eligibility.message,
+        msg: eligibility.message,
+      });
     }
 
     // Check if the student has already applied to this job
@@ -74,21 +86,30 @@ export const createApplication = async (req, res) => {
       });
     }
 
-    // Check if the student has generated and compiled a CV
-    const resume = await tbl_resume.findOne({ student_id: req.user.userId });
-    if (!resume || !resume.ai_compiled_html) {
+    // S3-08: Resolve job-specific resume config -> default resume version -> legacy CV
+    const resumeSnapshot = await resolveResumeForApplicationSubmission(
+      req.user.userId,
+      req.params.id,
+      req.body || {},
+    );
+    if (!resumeSnapshot) {
       return res.status(StatusCodes.BAD_REQUEST).json({
         error: "cv_required",
-        msg: "You must generate and save your CV to your profile before applying.",
+        msg: "You must configure or generate a resume before applying.",
       });
     }
 
-    req.body.student_id = req.user.userId;
-    req.body.job_id = req.params.id;
-    const application = await tbl_application.create(req.body);
+    const application = await tbl_application.create({
+      student_id: req.user.userId,
+      job_id: req.params.id,
+      submitted_resume_snapshot: resumeSnapshot,
+      deadline_at_submission: parseJobDeadline(job),
+    });
     res.status(StatusCodes.CREATED).json({ application });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    res
+      .status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)
+      .json({ error: error.message, msg: error.message });
   }
 };
 
@@ -117,10 +138,14 @@ export const updateApplication = async (req, res) => {
       if (req.body.student_reason !== undefined) {
         updates.student_reason = req.body.student_reason;
       }
-    } else if (user.role === "Company") {
+    } else if (user.role === "Company" || user.role === "Recruiter") {
+      const ctx = await resolveCompanyRecruitmentActor(user, {
+        requiredPermission: RECRUITER_PERMISSIONS.MANAGE_APPLICATIONS,
+        mode: "write",
+      });
       // Validate company ownership: Job must belong to the requesting company
       const companyId = application.job_id?.job_company_id?.toString() || application.job_id?.toString();
-      if (companyId !== user.userId) {
+      if (companyId !== ctx.effectiveCompanyId) {
         return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cannot modify applications for jobs belonging to another company" });
       }
       // Restrict fields a company can modify
@@ -173,7 +198,7 @@ export const updateApplication = async (req, res) => {
     const updatedApplication = await tbl_application.findByIdAndUpdate(id, updates, { new: true });
     res.status(StatusCodes.OK).json({ msg: "Application updated", application: updatedApplication });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    res.status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
 };
 
@@ -236,7 +261,11 @@ export const getStudentApplications = async (req, res) => {
 
 export const getCompanyApplications = async (req, res) => {
   try {
-    const jobs = await tbl_jobpost.find({ job_company_id: req.user.userId }).select("_id");
+    const ctx = await resolveCompanyRecruitmentActor(req.user, {
+      requiredPermission: RECRUITER_PERMISSIONS.VIEW_CANDIDATES,
+      mode: "read",
+    });
+    const jobs = await tbl_jobpost.find({ job_company_id: ctx.effectiveCompanyId }).select("_id");
     const jobIds = jobs.map((job) => job._id);
 
     const applications = await tbl_application
@@ -265,7 +294,7 @@ export const getCompanyApplications = async (req, res) => {
 
     res.status(StatusCodes.OK).json({ applications: sanitizedApplications });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    res.status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
 };
 

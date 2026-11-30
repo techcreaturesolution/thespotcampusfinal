@@ -121,6 +121,12 @@ export const setupSocketIO = (io) => {
       });
     });
 
+    socket.on("join-user-notifications", (data = {}) => {
+      if (data?.userId) {
+        socket.join(`user-${data.userId}`);
+      }
+    });
+
     socket.on("disconnect", () => {
       console.log("Client disconnected:", socket.id);
     });

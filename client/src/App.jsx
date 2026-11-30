@@ -75,6 +75,12 @@ const CompanyManageJob = lazy(() => import("./company/pages/ManageJob"));
 const CompanyInterviews = lazy(() => import("./company/pages/CompanyInterviews"));
 const CompanyRoundManagement = lazy(() => import("./company/pages/RoundManagement"));
 const CompanyApplicants = lazy(() => import("./company/pages/CompanyApplications"));
+const CompanyContactsPage = lazy(() => import("./company/pages/CompanyContactsPage"));
+const CompanyRecruitersPage = lazy(() => import("./company/pages/CompanyRecruitersPage"));
+const CompanyActivityPage = lazy(() => import("./company/pages/CompanyActivityPage"));
+const CompanyRemindersPage = lazy(() => import("./company/pages/CompanyRemindersPage"));
+const CompanyHiringHistoryPage = lazy(() => import("./company/pages/CompanyHiringHistoryPage"));
+const AcceptRecruiterInvite = lazy(() => import("./company/pages/AcceptRecruiterInvite"));
 
 // College Pages
 const CollegeManageJob = lazy(() => import("./college/pages/ManageJob"));
@@ -144,6 +150,10 @@ const router = createBrowserRouter([
     element: <ResetPassword />,
   },
   {
+    path: "/accept-recruiter-invite/:token",
+    element: <AcceptRecruiterInvite />,
+  },
+  {
     path: "/view-pdf",
     element: <ViewPdf />,
   },
@@ -207,11 +217,16 @@ const router = createBrowserRouter([
       { path: "student/preparation/bookmarks", element: <Bookmarks /> },
 
       // Company Pages
-      { path: "company/manage-job", element: <RoleGuard allowedRoles={["Company"]}><CompanyManageJob /></RoleGuard> },
-      { path: "company/round-management/:jobId", element: <RoleGuard allowedRoles={["Company"]}><CompanyRoundManagement /></RoleGuard> },
-      { path: "company/applicants", element: <RoleGuard allowedRoles={["Company"]}><CompanyApplicants /></RoleGuard> },
-      { path: "company/company-interviews", element: <RoleGuard allowedRoles={["Company"]}><CompanyInterviews /></RoleGuard> },
-      { path: "company/profile", element: <RoleGuard allowedRoles={["Company"]}><Profile /></RoleGuard> },
+      { path: "company/manage-job", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyManageJob /></RoleGuard> },
+      { path: "company/round-management/:jobId", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyRoundManagement /></RoleGuard> },
+      { path: "company/applicants", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyApplicants /></RoleGuard> },
+      { path: "company/company-interviews", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyInterviews /></RoleGuard> },
+      { path: "company/contacts", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyContactsPage /></RoleGuard> },
+      { path: "company/recruiters", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyRecruitersPage /></RoleGuard> },
+      { path: "company/activity", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyActivityPage /></RoleGuard> },
+      { path: "company/reminders", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyRemindersPage /></RoleGuard> },
+      { path: "company/hiring-history", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyHiringHistoryPage /></RoleGuard> },
+      { path: "company/profile", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><Profile /></RoleGuard> },
 
       // College Pages
       { path: "college/manage-job", element: <RoleGuard allowedRoles={["College"]}><CollegeManageJob /></RoleGuard> },

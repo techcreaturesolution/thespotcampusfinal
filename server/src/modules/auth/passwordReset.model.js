@@ -12,7 +12,7 @@ const PasswordResetSchema = new mongoose.Schema(
     role: {
       type: String,
       required: true,
-      enum: ["Admin", "Student", "Company", "College", "University", "TPO"],
+      enum: ["Admin", "Student", "Company", "Recruiter", "College", "University", "TPO"],
     },
     token: {
       type: String,

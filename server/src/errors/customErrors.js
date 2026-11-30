@@ -45,3 +45,12 @@ export class UnauthorizedError extends Error {
     if (code) this.code = code;
   }
 }
+
+export class ConflictError extends Error {
+  constructor(message, code = null) {
+    super(message);
+    this.name = "ConflictError";
+    this.statusCode = StatusCodes.CONFLICT;
+    if (code) this.code = code;
+  }
+}

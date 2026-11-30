@@ -85,6 +85,12 @@ export const jobValidation = [
     .isLength({ min: 3, max: 100 })
     .withMessage('Job title must be between 3 and 100 characters'),
   body('job_desc')
+    .if((_val, { req }) => req.body?.lifecycle_status !== 'DRAFT' && req.method === 'POST')
+    .trim()
+    .isLength({ min: 10, max: 2000 })
+    .withMessage('Job description must be between 10 and 2000 characters'),
+  body('job_desc')
+    .optional({ checkFalsy: true })
     .trim()
     .isLength({ min: 10, max: 2000 })
     .withMessage('Job description must be between 10 and 2000 characters'),

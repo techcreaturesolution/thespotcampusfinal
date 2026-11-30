@@ -54,6 +54,16 @@ const ApplicationSchema = new mongoose.Schema(
       enum: ["pending", "selected", "rejected", "on_hold", "withdrawn"],
       default: "pending",
     },
+    // S3-08: Immutable snapshot of the resume used at application submission time
+    submitted_resume_snapshot: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    // S3-09: Deadline active at the instant of submission for historical audit integrity
+    deadline_at_submission: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );

@@ -4,6 +4,8 @@ import tbl_company from "../company/company.model.js";
 import tbl_college from "../college/college.model.js";
 import tbl_university from "../university/university.model.js";
 import tbl_tpo from "../tpo/tpo.model.js";
+import tbl_user from "./user.model.js";
+import tbl_company_recruiter from "../companyRecruiters/companyRecruiter.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError, BadRequestError } from "../../errors/customErrors.js";
 import cloudinary from "cloudinary";
@@ -38,6 +40,45 @@ export const getCurrentUser = async (req, res) => {
           })
           .populate("tpo_degree_id");
         break;
+      case "Recruiter": {
+        user = await tbl_user.findById(userId);
+        if (user) {
+          const memberships = await tbl_company_recruiter
+            .find({ user_id: user._id, status: "ACTIVE", is_deleted: { $ne: true } })
+            .populate("company_id", "company_name lifecycle_status company_verified is_deleted")
+            .sort({ is_primary: -1, createdAt: 1 });
+          const activeMemberships = memberships
+            .filter(
+              (m) =>
+                m.company_id &&
+                !m.company_id.is_deleted &&
+                m.company_id.lifecycle_status === "Active" &&
+                m.company_id.company_verified === "Approved",
+            )
+            .map((m) => ({
+              association_id: m._id,
+              company_id: m.company_id._id,
+              company_name: m.company_id.company_name,
+              recruiter_role: m.recruiter_role,
+              permissions: m.permissions,
+              is_primary: m.is_primary,
+            }));
+          const activeCompanyId =
+            req.user.companyId &&
+            activeMemberships.some((m) => String(m.company_id) === String(req.user.companyId))
+              ? String(req.user.companyId)
+              : activeMemberships[0]?.company_id
+                ? String(activeMemberships[0].company_id)
+                : null;
+          return res.status(StatusCodes.OK).json({
+            user,
+            role,
+            activeCompanyId,
+            recruiterMemberships: activeMemberships,
+          });
+        }
+        break;
+      }
       default:
         return res
           .status(StatusCodes.BAD_REQUEST)
@@ -92,6 +133,11 @@ export const updateUserProfile = async (req, res) => {
         imageKey = "tpo_image";
         publicIdKey = "tpo_imagePublicID";
         break;
+      case "Recruiter":
+        user = await tbl_user.findById(userId);
+        imageKey = "profile_image";
+        publicIdKey = "profile_imagePublicID";
+        break;
       default:
         throw new BadRequestError("Invalid role");
     }
@@ -121,6 +167,7 @@ export const updateUserProfile = async (req, res) => {
         "university_website",
       ],
       TPO: ["tpo_name", "tpo_contact"],
+      Recruiter: ["full_name", "phone"],
     };
 
     const allowedKeys = ALLOWED_PROFILE_FIELDS[role] || [];
@@ -166,6 +213,9 @@ export const updateUserProfile = async (req, res) => {
             populate: { path: "college_university_id" },
           })
           .populate("tpo_degree_id");
+        break;
+      case "Recruiter":
+        updatedUser = await tbl_user.findByIdAndUpdate(userId, updateData, { new: true });
         break;
     }
 

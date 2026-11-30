@@ -36,6 +36,13 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
     job_title: "", job_position: "", job_type: "Full-Time",
     job_work_mode: "Physical", job_skills: "", job_salary: "",
     job_exp: "", job_noofposition: "", job_desc: "",
+    application_deadline: "",
+    internship_duration: "",
+    internship_start_date: "",
+    internship_end_date: "",
+    stipend_amount: "",
+    stipend_frequency: "MONTHLY",
+    ppo_available: false,
     target_degree: [],
     job_location: { country: "India", state: "", city: "" },
   });
@@ -135,20 +142,37 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!formData.target_degree || formData.target_degree.length === 0) {
-      toast.error("Please select at least one target degree.");
-      return;
-    }
-    if (selectedColleges.length === 0) {
-      toast.error("Please target at least one college.");
-      return;
+  const handleSubmit = async (e, requestedLifecycleStatus = "DRAFT") => {
+    if (e?.preventDefault) e.preventDefault();
+    if (requestedLifecycleStatus !== "DRAFT") {
+      if (formData.job_type === "Internship") {
+        if (formData.internship_start_date && formData.internship_end_date) {
+          if (new Date(formData.internship_start_date) >= new Date(formData.internship_end_date)) {
+            toast.error("Internship start date must be before internship end date.");
+            return;
+          }
+        }
+        if (formData.application_deadline && formData.internship_start_date) {
+          if (new Date(formData.application_deadline) > new Date(formData.internship_start_date)) {
+            toast.error("Application deadline cannot be after internship start date.");
+            return;
+          }
+        }
+      }
+      if (!formData.target_degree || formData.target_degree.length === 0) {
+        toast.error("Please select at least one target degree.");
+        return;
+      }
+      if (selectedColleges.length === 0) {
+        toast.error("Please target at least one college.");
+        return;
+      }
     }
     setIsSubmitting(true);
     try {
       const payload = {
         ...formData,
+        ...(!isEditMode && { lifecycle_status: requestedLifecycleStatus }),
         approved_colleges: selectedColleges,
         jobEntries: [],
         has_multiple_rounds: rounds.length > 0,
@@ -181,12 +205,13 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
   };
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name, value, type, checked } = e.target;
+    const nextVal = type === "checkbox" ? checked : value;
     if (name.startsWith("job_location.")) {
       const key = name.split(".")[1];
-      setFormData({ ...formData, job_location: { ...formData.job_location, [key]: value } });
+      setFormData({ ...formData, job_location: { ...formData.job_location, [key]: nextVal } });
     } else {
-      setFormData({ ...formData, [name]: value });
+      setFormData({ ...formData, [name]: nextVal });
     }
   };
 
@@ -318,12 +343,57 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
                     <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Country</label>
                     <input type="text" name="job_location.country" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#3730a3]/50 focus:border-[#3730a3] outline-none transition text-sm bg-white font-semibold text-slate-700" value={formData.job_location.country} onChange={handleChange} placeholder="e.g. India" />
                   </div>
+                  <div>
+                    <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Application Deadline</label>
+                    <input type="date" name="application_deadline" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#3730a3]/50 focus:border-[#3730a3] outline-none transition text-sm bg-white font-semibold text-slate-700" value={formData.application_deadline} onChange={handleChange} />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Job Description</label>
                   <textarea name="job_desc" rows="4" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#3730a3]/50 focus:border-[#3730a3] outline-none transition text-sm bg-white font-semibold text-slate-700 leading-relaxed" value={formData.job_desc} onChange={handleChange} placeholder="Detailed job description..." required />
                 </div>
               </div>
+
+              {formData.job_type === "Internship" && (
+                <div className="bg-[#f8f9ff]/60 rounded-2xl border border-indigo-100/50 p-5 space-y-4">
+                  <h4 className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Internship Details & Dates</h4>
+                  <div className="grid md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Duration</label>
+                      <input type="text" name="internship_duration" placeholder="e.g. 6 months" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-white font-semibold text-slate-700" value={formData.internship_duration} onChange={handleChange} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Stipend Amount</label>
+                      <input type="number" min="0" name="stipend_amount" placeholder="e.g. 15000" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-white font-semibold text-slate-700" value={formData.stipend_amount} onChange={handleChange} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Stipend Frequency</label>
+                      <select name="stipend_frequency" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-white font-semibold text-slate-700" value={formData.stipend_frequency} onChange={handleChange}>
+                        <option value="MONTHLY">Monthly</option>
+                        <option value="WEEKLY">Weekly</option>
+                        <option value="LUMP_SUM">Lump Sum</option>
+                        <option value="UNPAID">Unpaid</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Application Deadline</label>
+                      <input type="date" name="application_deadline" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-white font-semibold text-slate-700" value={formData.application_deadline} onChange={handleChange} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Start Date</label>
+                      <input type="date" name="internship_start_date" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-white font-semibold text-slate-700" value={formData.internship_start_date} onChange={handleChange} />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">End Date</label>
+                      <input type="date" name="internship_end_date" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm bg-white font-semibold text-slate-700" value={formData.internship_end_date} onChange={handleChange} />
+                    </div>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input type="checkbox" name="ppo_available" checked={Boolean(formData.ppo_available)} onChange={handleChange} className="rounded border-slate-300 text-[#3730a3] w-4 h-4" />
+                    Pre-Placement Offer (PPO) Available
+                  </label>
+                </div>
+              )}
 
               {/* Campus Targeting & Degree Selection */}
               <div className="bg-[#f8f9ff]/60 rounded-2xl border border-indigo-100/50 p-5 space-y-4">
@@ -490,13 +560,23 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
           >
             Cancel
           </button>
+          {!isEditMode && (
+            <button
+              type="button"
+              onClick={(e) => handleSubmit(e, "DRAFT")}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-xl border border-slate-200 text-sm transition"
+              disabled={isSubmitting || loading}
+            >
+              Save as Draft
+            </button>
+          )}
           <button
             type="submit"
             form="job-modal-form"
             className="vibrant-btn text-white font-bold py-2.5 px-5 rounded-xl transition shadow-md hover:shadow-lg hover:shadow-indigo-500/20 text-sm"
             disabled={isSubmitting || loading}
           >
-            {isSubmitting ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Save Changes" : `Create Job`)}
+            {isSubmitting ? (isEditMode ? "Saving..." : "Saving Draft...") : (isEditMode ? "Save Changes" : "Create Draft")}
           </button>
         </div>
 

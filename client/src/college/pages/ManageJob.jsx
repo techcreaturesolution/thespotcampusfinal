@@ -8,6 +8,9 @@ import {
 import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
 import PageHeader from "../../common/components/PageHeader";
+import JobReviewActions from "../../common/components/JobReviewActions";
+import JobLifecycleModal from "../../company/components/JobLifecycleModal";
+import { JOB_LIFECYCLE_STATUS, getEffectiveJobStatus } from "../../utils/jobLifecycle";
 
 const ROUND_TYPE_LABELS = {
   mcq: "MCQ Exam", technical_interview: "Technical Interview",
@@ -21,6 +24,8 @@ const ManageJob = () => {
   const [jobs, setJobs] = useState([]);
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [historyJob, setHistoryJob] = useState(null);
 
   const fetchJobs = async () => {
     try {
@@ -93,8 +98,33 @@ const ManageJob = () => {
         }
       />
 
+      <div className="flex flex-wrap items-center gap-2 mb-5">
+        {[
+          { key: "ALL", label: "All" },
+          { key: JOB_LIFECYCLE_STATUS.REVIEW, label: "Pending Review" },
+          { key: JOB_LIFECYCLE_STATUS.APPROVED, label: "Approved" },
+          { key: JOB_LIFECYCLE_STATUS.PUBLISHED, label: "Published" },
+          { key: JOB_LIFECYCLE_STATUS.CLOSED, label: "Closed" },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setStatusFilter(tab.key)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+              statusFilter === tab.key
+                ? "bg-[#3730a3] text-white border-[#3730a3] shadow-sm"
+                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <div className="space-y-6">
-        {jobs.map((job) => {
+        {jobs
+          .filter((job) => statusFilter === "ALL" || getEffectiveJobStatus(job) === statusFilter)
+          .map((job) => {
           const jobExamsExist = hasExam(job._id);
           return (
             <div
@@ -210,6 +240,12 @@ const ManageJob = () => {
                     ) : (
                       /* Actions for university, college, TPO, admin */
                       <>
+                        <JobReviewActions
+                          job={job}
+                          role={role}
+                          onUpdated={fetchJobs}
+                          onOpenHistory={setHistoryJob}
+                        />
                         {jobExamsExist && (
                           <Link to={`/dashboard/company/exam-result/${job._id}`}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3.5 rounded-xl transition text-xs flex items-center gap-1.5 shadow-sm">
@@ -263,6 +299,13 @@ const ManageJob = () => {
           </div>
         )}
       </div>
+
+      <JobLifecycleModal
+        isOpen={Boolean(historyJob)}
+        onClose={() => setHistoryJob(null)}
+        jobId={historyJob?._id}
+        jobTitle={historyJob?.job_title}
+      />
     </div>
   );
 };

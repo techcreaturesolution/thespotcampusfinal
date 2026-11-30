@@ -22,6 +22,10 @@ const InterviewSchema = new mongoose.Schema(
       ref: "tbl_company",
       required: true,
     },
+    scheduled_by_user_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
     candidate_round_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "tbl_candidate_round",

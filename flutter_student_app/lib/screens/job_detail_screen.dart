@@ -14,6 +14,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   Map<String, dynamic>? _job;
   bool _loading = true;
   bool _applied = false;
+  Map<String, dynamic>? _resumeConfig;
 
   @override
   void initState() {
@@ -25,14 +26,16 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     try {
       final api = Provider.of<ApiService>(context, listen: false);
 
-      // Fetch both job details and user applications in parallel
+      // Fetch job details, applications, and job-specific resume config in parallel
       final results = await Future.wait([
         api.get('/jobs/${widget.jobId}'),
         api.get('/application/student'),
+        api.get('/resume-versions/job-config/${widget.jobId}').catchError((_) => <String, dynamic>{}),
       ]);
 
       final jobData = results[0];
       final appsData = results[1];
+      final resumeCfgData = results[2];
 
       final jobMap = jobData['job'];
       final appsList = appsData['applications'] as List? ?? [];
@@ -52,11 +55,42 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       setState(() {
         _job = jobMap;
         _applied = isAppliedBackend || isAppliedClient;
+        _resumeConfig = resumeCfgData is Map<String, dynamic> ? resumeCfgData : null;
         _loading = false;
       });
     } catch (e) {
       setState(() => _loading = false);
     }
+  }
+
+  bool _isJobOpenForApplication() {
+    if (_job == null) return false;
+    final lifecycle = _job!['lifecycle_status']?.toString().toUpperCase();
+    if (lifecycle != null && lifecycle.isNotEmpty) {
+      if (lifecycle != 'PUBLISHED') return false;
+    } else if (_job!['job_status']?.toString() == '0') {
+      return false;
+    }
+    final deadlineRaw = _job!['application_deadline'] ?? _job!['job_reg_end_date'];
+    if (deadlineRaw != null && deadlineRaw.toString().isNotEmpty) {
+      final dt = DateTime.tryParse(deadlineRaw.toString());
+      if (dt != null && dt.isBefore(DateTime.now())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _configureJobResume(String sourceType, String resourceId) async {
+    try {
+      final api = Provider.of<ApiService>(context, listen: false);
+      await api.put('/resume-versions/job-config/${widget.jobId}', {
+        'source_type': sourceType,
+        if (sourceType == 'RESUME_VERSION') 'resume_version_id': resourceId,
+        if (sourceType == 'DOCUMENT') 'document_id': resourceId,
+      });
+      await _fetchJob();
+    } catch (_) {}
   }
 
   Future<void> _applyJob() async {
@@ -76,7 +110,17 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       );
     } catch (e) {
       final errorStr = e.toString().toLowerCase();
-      if (errorStr.contains('subscription') || errorStr.contains('payment')) {
+      if (errorStr.contains('deadline') || errorStr.contains('closed')) {
+        await _fetchJob();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Applications for this opportunity are now closed.'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else if (errorStr.contains('subscription') || errorStr.contains('payment')) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -538,7 +582,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                                     ],
                                   ),
                                   child: ElevatedButton(
-                                    onPressed: _applyJob,
+                                    onPressed: _isJobOpenForApplication() ? _applyJob : null,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.transparent,
                                       foregroundColor: Colors.white,
@@ -547,9 +591,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                                         borderRadius: BorderRadius.circular(26),
                                       ),
                                     ),
-                                    child: const Text(
-                                      'Apply for this Job',
-                                      style: TextStyle(
+                                    child: Text(
+                                      _isJobOpenForApplication()
+                                          ? 'Apply for this Job'
+                                          : 'Applications Closed',
+                                      style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
                                         letterSpacing: 0.5,

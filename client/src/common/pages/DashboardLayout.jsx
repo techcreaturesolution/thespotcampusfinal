@@ -6,7 +6,7 @@ import {
   FiHome, FiBriefcase, FiUsers, FiBookOpen,
   FiLogOut, FiMenu, FiX, FiUser, FiFileText, FiGrid,
   FiMessageSquare, FiVideo, FiLayers, FiDollarSign, FiCpu, FiBook,
-  FiBookmark, FiChevronDown, FiChevronUp, FiSearch, FiAward,
+  FiBookmark, FiChevronDown, FiChevronUp, FiSearch, FiAward, FiClock, FiBell,
 } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import AdminDashboard from "../../admin/pages/AdminDashboard";
@@ -24,6 +24,8 @@ const DashboardLayout = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [user, setUser] = useState(null);
   const [role, setRole] = useState("");
+  const [activeCompanyId, setActiveCompanyId] = useState("");
+  const [recruiterMemberships, setRecruiterMemberships] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -32,7 +34,19 @@ const DashboardLayout = () => {
         const { data } = await customFetch.get("/login/current-user");
         setUser(data.user);
         setRole(data.role);
+        setRecruiterMemberships(data.recruiterMemberships || []);
+        if (data.activeCompanyId) {
+          setActiveCompanyId(data.activeCompanyId);
+          localStorage.setItem("activeCompanyId", data.activeCompanyId);
+        } else {
+          localStorage.removeItem("activeCompanyId");
+        }
+        if (data.role) {
+          localStorage.setItem("role", data.role);
+        }
       } catch {
+        localStorage.removeItem("role");
+        localStorage.removeItem("activeCompanyId");
         navigate("/sign-in");
       } finally {
         setLoading(false);
@@ -42,6 +56,8 @@ const DashboardLayout = () => {
   }, [navigate]);
 
   const handleLogout = async () => {
+    localStorage.removeItem("role");
+    localStorage.removeItem("activeCompanyId");
     try {
       await customFetch.get("/login/logout");
       toast.success("Logged out");
@@ -81,7 +97,40 @@ const DashboardLayout = () => {
         { path: "/dashboard/company/manage-job", icon: <FiBriefcase />, label: "Jobs & Recruitment" },
         { path: "/dashboard/company/applicants", icon: <FiUsers />, label: "Applicants" },
         { path: "/dashboard/company/company-interviews", icon: <FiVideo />, label: "Interviews" },
+        { path: "/dashboard/company/contacts", icon: <FiUsers />, label: "Company Contacts" },
+        { path: "/dashboard/company/recruiters", icon: <FiUser />, label: "Recruiters & Team" },
+        { path: "/dashboard/company/hiring-history", icon: <FiAward />, label: "Hiring History" },
+        { path: "/dashboard/company/reminders", icon: <FiBell />, label: "Follow-up Reminders" },
+        { path: "/dashboard/company/activity", icon: <FiClock />, label: "Activity Timeline" },
         ];
+      case "Recruiter": {
+        const activeMem =
+          recruiterMemberships.find((m) => String(m.company_id) === String(activeCompanyId)) ||
+          recruiterMemberships[0];
+        const perms = new Set(activeMem?.permissions || []);
+        const recruiterItems = [...base];
+        if (perms.has("VIEW_COMPANY_RECRUITMENT") || perms.has("CREATE_JOBS") || perms.has("EDIT_JOBS")) {
+          recruiterItems.push({ path: "/dashboard/company/manage-job", icon: <FiBriefcase />, label: "Jobs & Recruitment" });
+        }
+        if (perms.has("VIEW_CANDIDATES") || perms.has("MANAGE_APPLICATIONS")) {
+          recruiterItems.push({ path: "/dashboard/company/applicants", icon: <FiUsers />, label: "Applicants" });
+        }
+        if (perms.has("SCHEDULE_INTERVIEWS") || perms.has("VIEW_COMPANY_RECRUITMENT")) {
+          recruiterItems.push({ path: "/dashboard/company/company-interviews", icon: <FiVideo />, label: "Interviews" });
+        }
+        if (perms.has("MANAGE_COMPANY_CONTACTS") || perms.has("VIEW_COMPANY_RECRUITMENT")) {
+          recruiterItems.push({ path: "/dashboard/company/contacts", icon: <FiUsers />, label: "Company Contacts" });
+        }
+        if (perms.has("MANAGE_RECRUITERS") || perms.has("VIEW_COMPANY_RECRUITMENT")) {
+          recruiterItems.push({ path: "/dashboard/company/recruiters", icon: <FiUser />, label: "Recruiters & Team" });
+        }
+        if (perms.has("VIEW_COMPANY_RECRUITMENT")) {
+          recruiterItems.push({ path: "/dashboard/company/hiring-history", icon: <FiAward />, label: "Hiring History" });
+          recruiterItems.push({ path: "/dashboard/company/reminders", icon: <FiBell />, label: "Follow-up Reminders" });
+          recruiterItems.push({ path: "/dashboard/company/activity", icon: <FiClock />, label: "Activity Timeline" });
+        }
+        return recruiterItems;
+      }
       case "Student":
         return [...base,
         { path: "/dashboard/student/job-finder", icon: <FiSearch />, label: "Job Finder (Market)" },
@@ -170,6 +219,7 @@ const DashboardLayout = () => {
       case "Admin":
         return <AdminDashboard user={user} role={role} />;
       case "Company":
+      case "Recruiter":
         return <CompanyDashboard user={user} />;
       case "Student":
         return <StudentDashboard user={user} role={role} />;
@@ -194,6 +244,14 @@ const DashboardLayout = () => {
       const { data } = await customFetch.get("/login/current-user");
       setUser(data.user);
       setRole(data.role);
+      setRecruiterMemberships(data.recruiterMemberships || []);
+      if (data.activeCompanyId) {
+        setActiveCompanyId(data.activeCompanyId);
+        localStorage.setItem("activeCompanyId", data.activeCompanyId);
+      }
+      if (data.role) {
+        localStorage.setItem("role", data.role);
+      }
     } catch (err) {
       console.error(err);
     }
@@ -201,7 +259,7 @@ const DashboardLayout = () => {
 
   const menuItems = getMenuItems();
   const displayName =
-    user?.student_name || user?.company_name || user?.admin_name ||
+    user?.student_name || user?.company_name || user?.full_name || user?.admin_name ||
     user?.college_name || user?.university_name || user?.tpo_name || "User";
 
   const profilePhoto =
@@ -358,7 +416,7 @@ const DashboardLayout = () => {
             {location.pathname === "/dashboard" || location.pathname === "/dashboard/" ? (
               renderDashboard()
             ) : (
-              <Outlet context={{ user, role, reloadUser }} />
+              <Outlet context={{ user, role, reloadUser, activeCompanyId, recruiterMemberships }} />
             )}
           </Suspense>
         </main>

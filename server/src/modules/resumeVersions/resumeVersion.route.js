@@ -30,11 +30,33 @@ import {
   downloadStudentResumePdf,
   getSharedResumePreview,
 } from "./resumeVersion.controller.js";
+import {
+  getJobResumeConfig,
+  removeJobResumeConfig,
+  upsertJobResumeConfig,
+} from "./jobResumeConfig.service.js";
+import { StatusCodes } from "http-status-codes";
 
 const router = Router();
 
 // Token-based read-only share endpoint (active non-revoked, non-expired token only)
 router.get("/shared/:shareToken", validateShareTokenParam, getSharedResumePreview);
+
+// S3-08: Job-Specific Resume Configuration (Student-owned, opportunity-scoped)
+router
+  .route("/job-config/:jobId")
+  .get(authenticateUser, authorizePermissions("Student"), async (req, res) => {
+    const result = await getJobResumeConfig(req.user, req.params.jobId);
+    res.status(StatusCodes.OK).json(result);
+  })
+  .put(authenticateUser, authorizePermissions("Student"), async (req, res) => {
+    const config = await upsertJobResumeConfig(req.user, req.params.jobId, req.body || {});
+    res.status(StatusCodes.OK).json({ msg: "Job-specific resume configured", config });
+  })
+  .delete(authenticateUser, authorizePermissions("Student"), async (req, res) => {
+    const result = await removeJobResumeConfig(req.user, req.params.jobId);
+    res.status(StatusCodes.OK).json(result);
+  });
 
 router.get(
   "/meta",

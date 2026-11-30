@@ -3,12 +3,17 @@ import "express-async-errors";
 
 import mongoose from "mongoose";
 import { connectToMongoDB } from "./src/config/db.js";
-import { server } from "./src/app.js";
+import { server, io } from "./src/app.js";
+import {
+  startReminderWorker,
+  stopReminderWorker,
+} from "./src/modules/companyReminders/reminderNotification.worker.js";
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('🔄 Received SIGINT. Graceful shutdown...');
   try {
+    stopReminderWorker();
     await mongoose.connection.close();
     console.log('✅ MongoDB connection closed');
     process.exit(0);
@@ -24,6 +29,7 @@ try {
   await connectToMongoDB();
 
   server.listen(port, () => {
+    startReminderWorker({ intervalMs: 60000, deps: { io } });
     console.log(`\n🚀 Server running on http://localhost:${port}`);
   });
 } catch (error) {

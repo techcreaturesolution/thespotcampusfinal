@@ -5,6 +5,8 @@ import tbl_college from "../college/college.model.js";
 import tbl_university from "../university/university.model.js";
 import tbl_tpo from "../tpo/tpo.model.js";
 import tbl_admin from "./admin.model.js";
+import tbl_user from "./user.model.js";
+import tbl_company_recruiter from "../companyRecruiters/companyRecruiter.model.js";
 import { comparePassword } from "../../utils/passwordUtils.js";
 import { createJWT } from "../../utils/tokenUtils.js";
 
@@ -55,6 +57,15 @@ export const login = async (req, res) => {
     if (!user) {
       user = await tbl_company.findOne({ company_email: email }).select("+company_password");
       if (user) {
+        if (
+          user.is_deleted === true ||
+          isAccountInactive(user, "company_status") ||
+          ["Inactive", "Suspended", "Archived"].includes(user.lifecycle_status)
+        ) {
+          return res
+            .status(StatusCodes.UNAUTHORIZED)
+            .json({ msg: "Your company account is inactive, suspended, or archived." });
+        }
         if (user.company_verified !== "Approved") {
           const statusText = user.company_verified === "Rejected" ? "rejected" : "pending verification";
           return res
@@ -108,6 +119,22 @@ export const login = async (req, res) => {
       }
     }
 
+    let extraJwtPayload = {};
+    let recruiterMemberships = [];
+
+    // 6. Search in canonical platform user identity (Recruiters)
+    if (!user) {
+      const normalizedEmail = String(email || "").trim().toLowerCase();
+      user = await tbl_user.findOne({ normalized_email: normalizedEmail }).select("+password");
+      if (user) {
+        if (user.is_active === false || user.status !== "Active") {
+          return res.status(StatusCodes.UNAUTHORIZED).json({ msg: "Your account is inactive or suspended." });
+        }
+        detectedRole = "Recruiter";
+        userPassword = user.password;
+      }
+    }
+
     if (!user) {
       return res
         .status(StatusCodes.UNAUTHORIZED)
@@ -121,7 +148,37 @@ export const login = async (req, res) => {
         .json({ msg: "Invalid credentials" });
     }
 
-    const token = createJWT({ userId: user._id, role: detectedRole });
+    if (detectedRole === "Recruiter") {
+      const associations = await tbl_company_recruiter
+        .find({ user_id: user._id, status: "ACTIVE", is_deleted: { $ne: true } })
+        .populate("company_id", "company_name lifecycle_status company_verified is_deleted")
+        .sort({ is_primary: -1, createdAt: 1 });
+
+      recruiterMemberships = associations
+        .filter(
+          (a) =>
+            a.company_id &&
+            !a.company_id.is_deleted &&
+            a.company_id.lifecycle_status === "Active" &&
+            a.company_id.company_verified === "Approved",
+        )
+        .map((a) => ({
+          association_id: a._id,
+          company_id: a.company_id._id,
+          company_name: a.company_id.company_name,
+          recruiter_role: a.recruiter_role,
+          permissions: a.permissions,
+          is_primary: a.is_primary,
+        }));
+
+      if (recruiterMemberships.length > 0) {
+        extraJwtPayload = {
+          companyId: String(recruiterMemberships[0].company_id),
+        };
+      }
+    }
+
+    const token = createJWT({ userId: user._id, role: detectedRole, ...extraJwtPayload });
     const oneDay = 1000 * 60 * 60 * 24;
 
     const isSecure = req.secure || req.headers["x-forwarded-proto"] === "https" || process.env.NODE_ENV === "production";
@@ -134,7 +191,13 @@ export const login = async (req, res) => {
       partitioned: isSecure,
     });
 
-    res.status(StatusCodes.OK).json({ msg: "Login successful", token, user, role: detectedRole });
+    res.status(StatusCodes.OK).json({
+      msg: "Login successful",
+      token,
+      user,
+      role: detectedRole,
+      ...(recruiterMemberships.length > 0 ? { recruiterMemberships } : {}),
+    });
   } catch (error) {
     res
       .status(StatusCodes.INTERNAL_SERVER_ERROR)
@@ -188,6 +251,45 @@ export const getCurrentUser = async (req, res) => {
           })
           .populate("tpo_degree_id");
         break;
+      case "Recruiter": {
+        user = await tbl_user.findById(userId);
+        if (user) {
+          const memberships = await tbl_company_recruiter
+            .find({ user_id: user._id, status: "ACTIVE", is_deleted: { $ne: true } })
+            .populate("company_id", "company_name lifecycle_status company_verified is_deleted")
+            .sort({ is_primary: -1, createdAt: 1 });
+          const activeMemberships = memberships
+            .filter(
+              (m) =>
+                m.company_id &&
+                !m.company_id.is_deleted &&
+                m.company_id.lifecycle_status === "Active" &&
+                m.company_id.company_verified === "Approved",
+            )
+            .map((m) => ({
+              association_id: m._id,
+              company_id: m.company_id._id,
+              company_name: m.company_id.company_name,
+              recruiter_role: m.recruiter_role,
+              permissions: m.permissions,
+              is_primary: m.is_primary,
+            }));
+          const activeCompanyId =
+            req.user.companyId &&
+            activeMemberships.some((m) => String(m.company_id) === String(req.user.companyId))
+              ? String(req.user.companyId)
+              : activeMemberships[0]?.company_id
+                ? String(activeMemberships[0].company_id)
+                : null;
+          return res.status(StatusCodes.OK).json({
+            user,
+            role,
+            activeCompanyId,
+            recruiterMemberships: activeMemberships,
+          });
+        }
+        break;
+      }
       default:
         return res
           .status(StatusCodes.BAD_REQUEST)

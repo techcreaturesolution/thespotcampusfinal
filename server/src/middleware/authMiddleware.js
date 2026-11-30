@@ -1,6 +1,7 @@
 import { UnauthenticatedError, UnauthorizedError } from "../errors/customErrors.js";
 import { verifyJWT } from "../utils/tokenUtils.js";
 import tbl_payment from "../modules/subscription/payment.model.js";
+import { resolveCompanyRecruitmentActor } from "../utils/recruiterUtils.js";
 
 // Legacy authentication middleware (kept for compatibility)
 export const authenticateUser = (req, res, next) => {
@@ -9,14 +10,22 @@ export const authenticateUser = (req, res, next) => {
     token = req.headers.authorization.split(" ")[1];
   }
   if (!token) {
-    token = req.cookies.token;
+    token = req.cookies?.token;
   }
 
   if (!token) throw new UnauthenticatedError("authentication invalid");
 
   try {
-    const { userId, role } = verifyJWT(token);
-    req.user = { userId, role };
+    const { userId, role, companyId } = verifyJWT(token);
+    const requestedHeaderCompany = req.headers["x-company-id"];
+    req.user = {
+      userId,
+      role,
+      companyId:
+        role === "Recruiter" && requestedHeaderCompany
+          ? String(requestedHeaderCompany)
+          : companyId || null,
+    };
     next();
   } catch (error) {
     throw new UnauthenticatedError("authentication invalid");
@@ -25,8 +34,26 @@ export const authenticateUser = (req, res, next) => {
 
 export const authorizePermissions = (...roles) => {
   return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
+    if (!req.user || !roles.includes(req.user.role)) {
       throw new UnauthorizedError("Unauthorized to access this route");
+    }
+    next();
+  };
+};
+
+export const requireCompanyPermission = (requiredPermission, { mode = "write" } = {}) => {
+  return async (req, _res, next) => {
+    const requestedCompanyId = req.params?.companyId || req.headers["x-company-id"] || null;
+    const ctx = await resolveCompanyRecruitmentActor(req.user, {
+      requestedCompanyId,
+      requiredPermission,
+      mode,
+    });
+    if (ctx.effectiveCompanyId) {
+      req.user.effectiveCompanyId = ctx.effectiveCompanyId;
+      req.user.recruiterRole = ctx.recruiterRole;
+      req.user.recruiterPermissions = ctx.permissions;
+      req.user.recruiterInstituteId = ctx.instituteId;
     }
     next();
   };
@@ -39,7 +66,7 @@ export const enhancedAuthenticateUser = (req, res, next) => {
     token = req.headers.authorization.split(" ")[1];
   }
   if (!token) {
-    token = req.cookies.token;
+    token = req.cookies?.token;
   }
   
   if (!token) {

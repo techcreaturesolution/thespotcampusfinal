@@ -4,13 +4,20 @@ import { toast } from "react-toastify";
 import {
   FiPlus, FiTrash2, FiCpu, FiFileText, FiEye, FiBriefcase,
   FiLayers, FiVideo, FiUsers, FiChevronRight, FiPlay, FiEdit,
-  FiMapPin, FiCalendar, FiDollarSign, FiAward
+  FiMapPin, FiCalendar, FiDollarSign, FiAward, FiClock
 } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
 import PageHeader from "../../common/components/PageHeader";
 import CreateJobModal from "../components/CreateJobModal";
 import CreateExamFromJDModal from "../components/CreateExamFromJDModal";
+import JobLifecycleModal from "../components/JobLifecycleModal";
+import {
+  JOB_LIFECYCLE_STATUS,
+  getAvailableJobActions,
+  getEffectiveJobStatus,
+  getJobStatusBadgeMeta,
+} from "../../utils/jobLifecycle";
 
 const ROUND_TYPE_LABELS = {
   mcq: "MCQ Exam", technical_interview: "Technical Interview",
@@ -31,6 +38,10 @@ const ManageJob = () => {
   const [isExamFromJDModalOpen, setIsExamFromJDModalOpen] = useState(false);
   const [examJobId, setExamJobId] = useState(null);
   const [hasSubscription, setHasSubscription] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [jobTypeFilter, setJobTypeFilter] = useState("all");
+  const [lifecycleCounts, setLifecycleCounts] = useState(null);
+  const [lifecycleModalJob, setLifecycleModalJob] = useState(null);
 
   useEffect(() => {
     if (location.state?.openCreateModal) {
@@ -40,15 +51,24 @@ const ManageJob = () => {
     }
   }, [location]);
 
-  const fetchJobs = async () => {
+  const fetchJobs = async (activeStatus = statusFilter, activeType = jobTypeFilter) => {
     try {
       let endpoint = "/jobs";
       if (["College", "University", "TPO", "Admin"].includes(role)) {
         endpoint = "/jobs/college";
+      } else {
+        const qs = new URLSearchParams();
+        if (activeStatus && activeStatus !== "ALL") qs.set("status", activeStatus);
+        if (activeType && activeType !== "all") qs.set("job_type", activeType);
+        const qStr = qs.toString();
+        if (qStr) endpoint = `/jobs?${qStr}`;
       }
       const { data } = await customFetch.get(endpoint);
       setJobs(data.jobs || []);
       setExams(data.exam || []);
+      if (data.counts) {
+        setLifecycleCounts(data.counts);
+      }
 
       if (role === "Company") {
         const { data: subData } = await customFetch.get("/recruitment-subscription/check");
@@ -62,8 +82,8 @@ const ManageJob = () => {
   };
 
   useEffect(() => {
-    fetchJobs();
-  }, [role]);
+    fetchJobs(statusFilter, jobTypeFilter);
+  }, [role, statusFilter, jobTypeFilter]);
 
   const hasExam = (jobId) => exams.some((e) => e.job_id?.toString() === jobId?.toString());
 
@@ -78,16 +98,30 @@ const ManageJob = () => {
     }
   };
 
-  const handleToggleStatus = async (id, currentStatus) => {
-    const nextStatus = currentStatus === "0" ? "1" : "0";
-    const action = currentStatus === "1" ? "deactivate" : "activate";
-    if (!window.confirm(`Are you sure you want to ${action} this job opening?`)) return;
+  const handleLifecycleAction = async (job, actionItem) => {
+    if (actionItem.confirmMessage && !window.confirm(actionItem.confirmMessage)) {
+      return;
+    }
+    let reason = "";
+    if (actionItem.requiresReason) {
+      const promptInput = window.prompt(`Enter reason to ${actionItem.label.toLowerCase()} this job:`);
+      if (promptInput === null) return;
+      reason = promptInput.trim();
+      if (reason.length < 3) {
+        toast.error("Please provide a valid reason (at least 3 characters)");
+        return;
+      }
+    }
     try {
-      await customFetch.patch(`/jobs/${id}`, { job_status: nextStatus });
-      toast.success(`Job ${action}d successfully`);
-      fetchJobs();
-    } catch {
-      toast.error(`Failed to ${action} job`);
+      const { data } = await customFetch.patch(`/jobs/${job._id}/lifecycle`, {
+        action: actionItem.action,
+        reason,
+        expected_version: job.lifecycle_version,
+      });
+      toast.success(data.msg || `Job ${actionItem.label.toLowerCase()}d`);
+      fetchJobs(statusFilter);
+    } catch (error) {
+      toast.error(error?.response?.data?.error || `Failed to ${actionItem.label.toLowerCase()} job`);
     }
   };
 
@@ -126,8 +160,71 @@ const ManageJob = () => {
         }
       />
 
+      {["Company", "Recruiter"].includes(role) && (
+        <div className="space-y-2.5 mb-5">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { value: "all", label: "All Opportunities" },
+              { value: "Full-Time", label: "Full-Time Jobs" },
+              { value: "Internship", label: "Internships" },
+              { value: "Part-Time", label: "Part-Time" },
+              { value: "Contract", label: "Contract" },
+            ].map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => setJobTypeFilter(t.value)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                  jobTypeFilter === t.value
+                    ? "bg-indigo-50 text-[#3730a3] border-indigo-200"
+                    : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              "ALL",
+              JOB_LIFECYCLE_STATUS.DRAFT,
+              JOB_LIFECYCLE_STATUS.REVIEW,
+              JOB_LIFECYCLE_STATUS.APPROVED,
+              JOB_LIFECYCLE_STATUS.PUBLISHED,
+              JOB_LIFECYCLE_STATUS.PAUSED,
+              JOB_LIFECYCLE_STATUS.HIRING_COMPLETED,
+              JOB_LIFECYCLE_STATUS.CLOSED,
+              JOB_LIFECYCLE_STATUS.EXPIRED,
+              JOB_LIFECYCLE_STATUS.ARCHIVED,
+            ].map((st) => {
+              const active = statusFilter === st;
+              const count = lifecycleCounts ? lifecycleCounts[st] : null;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                    active
+                      ? "bg-[#3730a3] text-white border-[#3730a3] shadow-sm"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  {st === "ALL" ? "All Statuses" : getJobStatusBadgeMeta(st).label}
+                  {count !== null && count !== undefined ? ` (${count})` : ""}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="space-y-5">
-        {jobs.map((job) => (
+        {jobs.map((job) => {
+          const effectiveStatus = getEffectiveJobStatus(job);
+          const badgeMeta = getJobStatusBadgeMeta(effectiveStatus);
+          const lifecycleActions = getAvailableJobActions(job, role);
+          return (
           <div
             key={job._id}
             className="bg-white rounded-2xl border-l-4 border-l-[#3730a3] border-y border-r border-slate-200/80 p-6 hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 shadow-sm"
@@ -143,12 +240,8 @@ const ManageJob = () => {
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100/50">
                       {job.job_work_mode}
                     </span>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                      job.job_status === "0"
-                        ? "bg-rose-50 text-rose-700 border-rose-100"
-                        : "bg-emerald-50 text-emerald-700 border-emerald-100"
-                    }`}>
-                      {job.job_status === "0" ? "Deactivated" : "Active"}
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeMeta.className}`}>
+                      {badgeMeta.label}
                     </span>
                     {job.has_multiple_rounds && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-100/50">
@@ -174,6 +267,21 @@ const ManageJob = () => {
                     {job.job_noofposition && (
                       <span className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100">
                         <FiUsers className="w-3.5 h-3.5 text-[#3730a3]" /> Openings: <span className="text-[#3730a3]">{job.job_noofposition}</span>
+                      </span>
+                    )}
+                    {job.job_type === "Internship" && job.internship_duration && (
+                      <span className="flex items-center gap-1 bg-indigo-50/70 px-2 py-1 rounded-lg border border-indigo-100 text-indigo-700">
+                        Duration: {job.internship_duration}
+                      </span>
+                    )}
+                    {job.job_type === "Internship" && job.stipend_amount !== null && job.stipend_amount !== undefined && (
+                      <span className="flex items-center gap-1 bg-emerald-50/70 px-2 py-1 rounded-lg border border-emerald-100 text-emerald-700">
+                        Stipend: {job.stipend_amount} {job.stipend_frequency || ""}
+                      </span>
+                    )}
+                    {job.job_type === "Internship" && job.ppo_available && (
+                      <span className="flex items-center gap-1 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200 text-amber-800">
+                        PPO Available
                       </span>
                     )}
                   </div>
@@ -223,33 +331,50 @@ const ManageJob = () => {
                           <FiLayers className="w-3.5 h-3.5" /> Manage Rounds
                         </Link>
                       )}
+                      {effectiveStatus !== JOB_LIFECYCLE_STATUS.ARCHIVED &&
+                        effectiveStatus !== JOB_LIFECYCLE_STATUS.REVIEW && (
+                        <button
+                          onClick={() => {
+                            setEditingJobId(job._id);
+                            setIsModalOpen(true);
+                          }}
+                          className="bg-[#f0f2fa] hover:bg-[#e2e6f5] text-[#3730a3] border border-indigo-150/50 font-bold py-2 px-4 rounded-xl transition-all duration-200 text-sm flex items-center gap-1.5 shadow-sm"
+                        >
+                          <FiEdit className="w-3.5 h-3.5 text-[#3730a3]" /> Edit
+                        </button>
+                      )}
+                      {lifecycleActions.map((act) => (
+                        <button
+                          key={act.action}
+                          onClick={() => handleLifecycleAction(job, act)}
+                          className={`font-bold py-2 px-3.5 rounded-xl transition-all duration-200 text-xs flex items-center gap-1.5 border shadow-sm ${
+                            act.tone === "success"
+                              ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200"
+                              : act.tone === "warning"
+                              ? "bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200"
+                              : act.tone === "danger"
+                              ? "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200"
+                              : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300"
+                          }`}
+                        >
+                          <FiPlay className="w-3 h-3" /> {act.label}
+                        </button>
+                      ))}
                       <button
-                        onClick={() => {
-                          setEditingJobId(job._id);
-                          setIsModalOpen(true);
-                        }}
-                        className="bg-[#f0f2fa] hover:bg-[#e2e6f5] text-[#3730a3] border border-indigo-150/50 font-bold py-2 px-4 rounded-xl transition-all duration-200 text-sm flex items-center gap-1.5 shadow-sm"
+                        onClick={() => setLifecycleModalJob(job)}
+                        className="bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-bold py-2 px-3 rounded-xl transition-all duration-200 text-xs flex items-center gap-1.5 shadow-sm"
+                        title="Lifecycle & Audit History"
                       >
-                        <FiEdit className="w-3.5 h-3.5 text-[#3730a3]" /> Edit
+                        <FiClock className="w-3.5 h-3.5" /> History
                       </button>
-                      <button
-                        onClick={() => handleToggleStatus(job._id, job.job_status)}
-                        className={`font-bold py-2 px-4 rounded-xl transition-all duration-200 text-sm flex items-center gap-1.5 ${
-                          job.job_status === "0"
-                            ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-sm"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 shadow-sm"
-                        }`}
-                        title={job.job_status === "0" ? "Activate Job" : "Deactivate Job"}
-                      >
-                        <FiPlay className={`w-3.5 h-3.5 ${job.job_status === "1" ? "rotate-90 text-slate-500" : "text-emerald-500"}`} />
-                        {job.job_status === "0" ? "Activate" : "Deactivate"}
-                      </button>
-                      <button
-                        onClick={() => handleDelete(job._id)}
-                        className="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold py-2 px-4 rounded-xl transition-all duration-200 text-sm flex items-center gap-1.5 shadow-sm"
-                      >
-                        <FiTrash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {effectiveStatus === JOB_LIFECYCLE_STATUS.DRAFT && (
+                        <button
+                          onClick={() => handleDelete(job._id)}
+                          className="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold py-2 px-4 rounded-xl transition-all duration-200 text-sm flex items-center gap-1.5 shadow-sm"
+                        >
+                          <FiTrash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -257,6 +382,11 @@ const ManageJob = () => {
 
               {/* Skills section & Description */}
               <div className="space-y-3.5">
+                {effectiveStatus === JOB_LIFECYCLE_STATUS.DRAFT && job.change_request_reason && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+                    Review Feedback: {job.change_request_reason}
+                  </div>
+                )}
                 {job.job_skills && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] tracking-wider font-extrabold text-slate-400 mr-1.5 uppercase">Required Skills:</span>
@@ -305,7 +435,8 @@ const ManageJob = () => {
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
 
         {jobs.length === 0 && (
           <div className="text-center py-20 text-gray-400">
@@ -324,7 +455,13 @@ const ManageJob = () => {
         isOpen={isExamFromJDModalOpen}
         onClose={() => setIsExamFromJDModalOpen(false)}
         jobId={examJobId}
-        onSuccess={fetchJobs}
+        onSuccess={() => fetchJobs(statusFilter)}
+      />
+      <JobLifecycleModal
+        isOpen={Boolean(lifecycleModalJob)}
+        onClose={() => setLifecycleModalJob(null)}
+        jobId={lifecycleModalJob?._id}
+        jobTitle={lifecycleModalJob?.job_title}
       />
     </div>
   );

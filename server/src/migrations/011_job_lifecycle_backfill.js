@@ -1,0 +1,79 @@
+/**
+ * Migration 011 — S3-01 Job Lifecycle Backfill
+ *
+ * Idempotently backfills existing `tbl_jobpost` records with:
+ * - `lifecycle_status` (mapped from legacy `job_status`: "0" -> CLOSED, "1" -> PUBLISHED)
+ * - `lifecycle_version` (1 if missing)
+ * - `institute_id` (from `job_college[0].job_college_id` when missing)
+ * - `application_deadline` (parsed from legacy `job_reg_end_date` when valid)
+ */
+
+import tbl_jobpost from "../modules/job/job.model.js";
+import { JOB_LIFECYCLE_STATUS, STATUS } from "../utils/constants.js";
+
+export const id = "011_job_lifecycle_backfill";
+export const description = "Backfill lifecycle_status, lifecycle_version, institute_id, and application_deadline on existing jobs";
+
+export function deriveJobBackfillUpdate(job) {
+  const updates = {};
+
+  if (!job.lifecycle_status) {
+    updates.lifecycle_status =
+      job.job_status === STATUS.DEACTIVE
+        ? JOB_LIFECYCLE_STATUS.CLOSED
+        : JOB_LIFECYCLE_STATUS.PUBLISHED;
+  }
+
+  if (!job.lifecycle_version || job.lifecycle_version < 1) {
+    updates.lifecycle_version = 1;
+  }
+
+  if (!job.institute_id && Array.isArray(job.job_college) && job.job_college.length === 1) {
+    const legacyInstituteId = job.job_college[0]?.job_college_id || null;
+    if (legacyInstituteId) {
+      updates.institute_id = legacyInstituteId;
+    }
+  }
+
+  if (!job.application_deadline && job.job_reg_end_date) {
+    const parsed = new Date(job.job_reg_end_date);
+    if (!Number.isNaN(parsed.getTime())) {
+      updates.application_deadline = parsed;
+    }
+  }
+
+  return updates;
+}
+
+export async function up({ dryRun = false } = {}) {
+  const cursor = tbl_jobpost
+    .find({
+      $or: [
+        { lifecycle_status: { $exists: false } },
+        { lifecycle_status: null },
+        { lifecycle_version: { $exists: false } },
+      ],
+    })
+    .lean();
+
+  let scanned = 0;
+  let updated = 0;
+
+  for (const job of await cursor) {
+    scanned += 1;
+    const setFields = deriveJobBackfillUpdate(job);
+    if (Object.keys(setFields).length === 0) continue;
+
+    if (!dryRun) {
+      await tbl_jobpost.updateOne({ _id: job._id }, { $set: setFields });
+    }
+    updated += 1;
+  }
+
+  return { scanned, updated, dryRun };
+}
+
+export async function down() {
+  // Non-destructive rollback: keeps existing job_status intact
+  return { skipped: true, reason: "Non-destructive migration preserves existing jobs" };
+}

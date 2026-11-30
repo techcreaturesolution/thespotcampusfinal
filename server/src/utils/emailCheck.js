@@ -4,6 +4,7 @@ import tbl_college from "../modules/college/college.model.js";
 import tbl_student from "../modules/student/student.model.js";
 import tbl_company from "../modules/company/company.model.js";
 import tbl_tpo from "../modules/tpo/tpo.model.js";
+import tbl_user from "../modules/auth/user.model.js";
 
 export const isEmailExists = async (email) => {
   if (!email) return false;
@@ -27,6 +28,9 @@ export const isEmailExists = async (email) => {
 
   const tpo = await tbl_tpo.findOne({ tpo_email: emailRegex });
   if (tpo) return true;
+
+  const user = await tbl_user.findOne({ normalized_email: email.trim().toLowerCase() });
+  if (user) return true;
 
   return false;
 };

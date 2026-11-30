@@ -1,25 +1,91 @@
-import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { FiBriefcase, FiMapPin, FiClock } from "react-icons/fi";
+import { FiBriefcase, FiMapPin, FiClock, FiFileText, FiSearch, FiX } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import PageHeader from "../../common/components/PageHeader";
+import JobResumeConfigModal from "../components/JobResumeConfigModal";
+import {
+  JOB_SORT_OPTIONS,
+  JOB_TYPE_FILTER_OPTIONS,
+  WORK_MODE_FILTER_OPTIONS,
+  buildJobSearchQueryParams,
+  parseJobSearchParamsFromUrl,
+} from "../../utils/jobSearch";
 
 const OpeningList = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialFilters = parseJobSearchParamsFromUrl(searchParams);
+
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialFilters.search);
+  const [jobType, setJobType] = useState(initialFilters.job_type);
+  const [workMode, setWorkMode] = useState(initialFilters.work_mode);
+  const [locationFilter, setLocationFilter] = useState(initialFilters.location);
+  const [skillsFilter, setSkillsFilter] = useState(initialFilters.skills);
+  const [sort, setSort] = useState(initialFilters.sort);
+  const [page, setPage] = useState(initialFilters.page);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1, hasNext: false, hasPrevious: false });
+  const [resumeConfigJob, setResumeConfigJob] = useState(null);
+  const abortRef = useRef(null);
 
-  const fetchJobs = async () => {
+  const fetchJobs = async (overridePage = page) => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const params = buildJobSearchQueryParams({
+      search,
+      job_type: jobType,
+      work_mode: workMode,
+      location: locationFilter,
+      skills: skillsFilter,
+      sort,
+      page: overridePage,
+    });
+    setSearchParams(params, { replace: true });
+
     try {
-      const { data } = await customFetch.get(`/jobs/student?search=${search}`);
-      setJobs(data.jobs || []);
-    } catch { setJobs([]); }
-    finally { setLoading(false); }
+      const { data } = await customFetch.get(`/jobs/student?${params.toString()}`, {
+        signal: controller.signal,
+      });
+      setJobs(data.jobs || data.items || []);
+      setPagination({
+        total: data.total ?? data.totalJobs ?? (data.jobs || []).length,
+        totalPages: data.totalPages || 1,
+        hasNext: Boolean(data.hasNext),
+        hasPrevious: Boolean(data.hasPrevious),
+      });
+    } catch (err) {
+      if (err?.name !== "CanceledError" && err?.code !== "ERR_CANCELED") {
+        setJobs([]);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { fetchJobs(); }, [search]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchJobs(page);
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, [search, jobType, workMode, locationFilter, skillsFilter, sort, page]);
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setJobType("all");
+    setWorkMode("all");
+    setLocationFilter("");
+    setSkillsFilter("");
+    setSort("newest");
+    setPage(1);
+  };
 
   const handleApply = async (jobId) => {
     try {
@@ -33,8 +99,11 @@ const OpeningList = () => {
       } else if (error?.response?.data?.error === "cv_required") {
         toast.warning(error?.response?.data?.msg || "Please generate and compile your CV first. Redirecting to CV builder...");
         navigate("/dashboard/student/ai-cv-builder");
+      } else if (error?.response?.data?.code === "APPLICATION_DEADLINE_PASSED") {
+        toast.error(error?.response?.data?.msg || "Applications for this opportunity are now closed.");
+        fetchJobs();
       } else {
-        toast.error(error?.response?.data?.msg || "Failed to apply");
+        toast.error(error?.response?.data?.msg || error?.response?.data?.error || "Failed to apply");
       }
     }
   };
@@ -45,19 +114,98 @@ const OpeningList = () => {
     <div className="max-w-7xl mx-auto px-1 sm:px-4 py-3">
       <PageHeader
         icon={FiBriefcase}
-        title="Job Openings"
-        subtitle="Explore corporate career opportunities"
-        badge={`${jobs.length} openings`}
+        title="Job & Internship Openings"
+        subtitle="Explore approved & published opportunities"
+        badge={`${pagination.total} openings`}
         action={
-          <input 
-            type="text" 
-            placeholder="Search openings by title, company, skills..." 
-            className="w-full sm:max-w-xs px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#3730a3]/30 focus:border-[#3730a3] outline-none transition-all duration-200 text-xs font-bold text-slate-700 bg-white placeholder-slate-400 shadow-xs" 
-            value={search} 
-            onChange={(e) => setSearch(e.target.value)} 
-          />
+          <div className="relative w-full sm:w-72">
+            <FiSearch className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search title, company, skills, city..."
+              className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#3730a3]/30 focus:border-[#3730a3] outline-none transition-all duration-200 text-xs font-bold text-slate-700 bg-white placeholder-slate-400 shadow-xs"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
         }
       />
+
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 mb-5 shadow-xs flex flex-wrap items-center gap-2.5">
+        <select
+          value={jobType}
+          onChange={(e) => {
+            setJobType(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:border-[#3730a3]"
+        >
+          {JOB_TYPE_FILTER_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+
+        <select
+          value={workMode}
+          onChange={(e) => {
+            setWorkMode(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:border-[#3730a3]"
+        >
+          {WORK_MODE_FILTER_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+
+        <input
+          type="text"
+          placeholder="Location (e.g. Ahmedabad)"
+          value={locationFilter}
+          onChange={(e) => {
+            setLocationFilter(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:border-[#3730a3] w-44"
+        />
+
+        <input
+          type="text"
+          placeholder="Skills (e.g. React,Node)"
+          value={skillsFilter}
+          onChange={(e) => {
+            setSkillsFilter(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:border-[#3730a3] w-44"
+        />
+
+        <select
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:border-[#3730a3] ml-auto"
+        >
+          {JOB_SORT_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+
+        {(search || jobType !== "all" || workMode !== "all" || locationFilter || skillsFilter || sort !== "newest") && (
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition"
+          >
+            <FiX className="w-3.5 h-3.5" /> Clear
+          </button>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {jobs.map((job) => (
@@ -103,28 +251,44 @@ const OpeningList = () => {
                 {job.job_location?.city && (
                   <span>📍 {job.job_location.city}{job.job_location.state && `, ${job.job_location.state}`}</span>
                 )}
-                {job.job_reg_end_date && (
-                  <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-100/40 ml-auto">📅 Apply by: {job.job_reg_end_date}</span>
+                {(job.application_deadline || job.job_reg_end_date) && (
+                  <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-100/40 ml-auto">
+                    📅 Apply by:{" "}
+                    {job.application_deadline
+                      ? new Date(job.application_deadline).toLocaleString()
+                      : job.job_reg_end_date}
+                  </span>
                 )}
               </div>
             </div>
 
-            {job.isApplied ? (
-              <button 
-                disabled 
-                className="bg-slate-100 text-slate-400 font-bold py-2.5 px-5 rounded-xl cursor-not-allowed w-full text-xs flex items-center justify-center gap-2 border border-slate-250/50 shadow-inner uppercase tracking-wider"
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setResumeConfigJob(job)}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-3.5 rounded-xl transition-all duration-200 text-xs flex items-center gap-1.5 border border-slate-200 shrink-0"
+                title="Configure resume for this opportunity"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Applied
+                <FiFileText className="w-3.5 h-3.5" />
+                Resume
               </button>
-            ) : (
-              <button 
-                onClick={() => handleApply(job._id)} 
-                className="bg-[#3730a3] hover:bg-[#2e288a] text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-200 shadow-sm hover:shadow-md w-full text-xs uppercase tracking-wider active:scale-95"
-              >
-                Apply Now
-              </button>
-            )}
+              {job.isApplied ? (
+                <button 
+                  disabled 
+                  className="bg-slate-100 text-slate-400 font-bold py-2.5 px-5 rounded-xl cursor-not-allowed w-full text-xs flex items-center justify-center gap-2 border border-slate-250/50 shadow-inner uppercase tracking-wider"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Applied
+                </button>
+              ) : (
+                <button 
+                  onClick={() => handleApply(job._id)} 
+                  className="bg-[#3730a3] hover:bg-[#2e288a] text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-200 shadow-sm hover:shadow-md w-full text-xs uppercase tracking-wider active:scale-95"
+                >
+                  Apply Now
+                </button>
+              )}
+            </div>
           </div>
         ))}
         {jobs.length === 0 && (
@@ -134,6 +298,38 @@ const OpeningList = () => {
           </div>
         )}
       </div>
+
+      {pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between mt-6 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs text-xs font-bold text-slate-600">
+          <span>
+            Page {page} of {pagination.totalPages} ({pagination.total} total)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!pagination.hasPrevious}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={!pagination.hasNext}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+
+      <JobResumeConfigModal
+        isOpen={Boolean(resumeConfigJob)}
+        onClose={() => setResumeConfigJob(null)}
+        job={resumeConfigJob}
+      />
     </div>
   );
 };
