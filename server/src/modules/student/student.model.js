@@ -3,6 +3,11 @@ import { STATUS, ACADEMIC_STATUS, PROFILE_VISIBILITY, PROFILE_VISIBILITY_OVERRID
 
 const StudentSchema = new mongoose.Schema(
   {
+    institute_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_college",
+      default: null,
+    },
     college_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "tbl_college",

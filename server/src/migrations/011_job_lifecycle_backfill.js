@@ -14,6 +14,13 @@ import { JOB_LIFECYCLE_STATUS, STATUS } from "../utils/constants.js";
 export const id = "011_job_lifecycle_backfill";
 export const description = "Backfill lifecycle_status, lifecycle_version, institute_id, and application_deadline on existing jobs";
 
+export function isAmbiguousLegacyInstituteMapping(job) {
+  if (!job || job.institute_id) return false;
+  const jobCollegeCount = Array.isArray(job.job_college) ? job.job_college.length : 0;
+  const approvedCount = Array.isArray(job.approved_colleges) ? job.approved_colleges.length : 0;
+  return jobCollegeCount > 1 || (jobCollegeCount === 0 && approvedCount > 1);
+}
+
 export function deriveJobBackfillUpdate(job) {
   const updates = {};
 
@@ -28,10 +35,14 @@ export function deriveJobBackfillUpdate(job) {
     updates.lifecycle_version = 1;
   }
 
-  if (!job.institute_id && Array.isArray(job.job_college) && job.job_college.length === 1) {
-    const legacyInstituteId = job.job_college[0]?.job_college_id || null;
-    if (legacyInstituteId) {
-      updates.institute_id = legacyInstituteId;
+  if (!job.institute_id) {
+    const jobCollegeCount = Array.isArray(job.job_college) ? job.job_college.length : 0;
+    const approvedCount = Array.isArray(job.approved_colleges) ? job.approved_colleges.length : 0;
+
+    if (jobCollegeCount === 1 && job.job_college[0]?.job_college_id) {
+      updates.institute_id = job.job_college[0].job_college_id;
+    } else if (jobCollegeCount === 0 && approvedCount === 1 && job.approved_colleges[0]) {
+      updates.institute_id = job.approved_colleges[0];
     }
   }
 
@@ -52,17 +63,27 @@ export async function up({ dryRun = false } = {}) {
         { lifecycle_status: { $exists: false } },
         { lifecycle_status: null },
         { lifecycle_version: { $exists: false } },
+        { institute_id: { $exists: false } },
+        { institute_id: null },
       ],
     })
     .lean();
 
   let scanned = 0;
   let updated = 0;
+  let skipped = 0;
+  let ambiguous = 0;
 
   for (const job of await cursor) {
     scanned += 1;
+    if (isAmbiguousLegacyInstituteMapping(job)) {
+      ambiguous += 1;
+    }
     const setFields = deriveJobBackfillUpdate(job);
-    if (Object.keys(setFields).length === 0) continue;
+    if (Object.keys(setFields).length === 0) {
+      skipped += 1;
+      continue;
+    }
 
     if (!dryRun) {
       await tbl_jobpost.updateOne({ _id: job._id }, { $set: setFields });
@@ -70,7 +91,7 @@ export async function up({ dryRun = false } = {}) {
     updated += 1;
   }
 
-  return { scanned, updated, dryRun };
+  return { id, scanned, updated, skipped, ambiguous, dryRun };
 }
 
 export async function down() {

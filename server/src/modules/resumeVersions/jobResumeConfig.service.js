@@ -20,6 +20,7 @@ import tbl_jobpost from "../job/job.model.js";
 import tbl_student from "../student/student.model.js";
 import tbl_application from "../application/application.model.js";
 import tbl_resume from "../student/resume.model.js";
+import { assertStudentInJobInstituteScope } from "../../utils/instituteScope.js";
 import {
   BadRequestError,
   ConflictError,
@@ -114,7 +115,7 @@ async function verifyStudentAndJobAccess(studentId, jobId) {
   }
 
   const [student, job] = await Promise.all([
-    tbl_student.findById(studentId).select("_id college_id is_deleted").lean(),
+    tbl_student.findById(studentId).select("_id institute_id college_id is_deleted").lean(),
     tbl_jobpost.findById(jobId).lean(),
   ]);
 
@@ -125,21 +126,8 @@ async function verifyStudentAndJobAccess(studentId, jobId) {
     throw new NotFoundError("Opportunity not found");
   }
 
-  // Institute scope check (bridging student.college_id -> institute_id)
-  const studentInstituteId = student.college_id ? String(student.college_id) : null;
-  const approvedList = Array.isArray(job.approved_colleges)
-    ? job.approved_colleges.map((id) => String(id))
-    : [];
-  const jobInstituteId = job.institute_id ? String(job.institute_id) : null;
-
-  if (
-    studentInstituteId &&
-    (approvedList.length > 0 || jobInstituteId) &&
-    !approvedList.includes(studentInstituteId) &&
-    jobInstituteId !== studentInstituteId
-  ) {
-    throw new NotFoundError("Opportunity not found");
-  }
+  // Canonical institute scope check (via isolated instituteScope helper)
+  const studentInstituteId = assertStudentInJobInstituteScope(job, student);
 
   return { student, job, instituteId: studentInstituteId };
 }

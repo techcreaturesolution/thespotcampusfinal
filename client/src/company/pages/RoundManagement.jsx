@@ -523,9 +523,9 @@ const RoundManagement = () => {
                           <div>
                             <p className="font-extrabold text-slate-800 leading-snug">{c.student_id?.student_name || "Unknown"}</p>
                             <p className="text-[10px] font-semibold text-slate-400 mt-0.5">{c.student_id?.student_email}</p>
-                            {c.student_id?.college_id?.college_name && (
+                            {(c.student_id?.institute_id?.college_name || c.student_id?.college_id?.college_name) && (
                               <p className="text-[10px] font-bold text-[#3730a3] mt-0.5">
-                                {c.student_id.college_id.college_name}
+                                {c.student_id?.institute_id?.college_name || c.student_id.college_id.college_name}
                                 {c.student_id?.university_id?.university_name && ` (${c.student_id.university_id.university_name})`}
                               </p>
                             )}
@@ -628,9 +628,9 @@ const RoundManagement = () => {
                       </div>
                       <h4 className="font-black text-slate-800 text-sm mt-3 leading-snug">{c.student_id?.student_name || "Unknown"}</h4>
                       <p className="text-[10px] font-bold text-slate-400 mt-0.5">{c.student_id?.student_email}</p>
-                      {c.student_id?.college_id?.college_name && (
+                      {(c.student_id?.institute_id?.college_name || c.student_id?.college_id?.college_name) && (
                         <p className="text-[10px] font-extrabold text-[#3730a3] mt-1">
-                          {c.student_id.college_id.college_name}
+                          {c.student_id?.institute_id?.college_name || c.student_id.college_id.college_name}
                           {c.student_id?.university_id?.university_name && ` (${c.student_id.university_id.university_name})`}
                         </p>
                       )}

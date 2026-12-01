@@ -9,6 +9,11 @@ import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
 import { RECRUITER_PERMISSIONS } from "../../utils/constants.js";
 import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
+import {
+  assertStudentInJobInstituteScope,
+  resolveCanonicalStudentInstituteId,
+  resolveCanonicalTpoInstituteId,
+} from "../../utils/instituteScope.js";
 import { checkApplicationEligibility, parseJobDeadline } from "../job/jobLifecycle.service.js";
 import { resolveResumeForApplicationSubmission } from "../resumeVersions/jobResumeConfig.service.js";
 
@@ -61,6 +66,16 @@ export const createApplication = async (req, res) => {
         msg: eligibility.message,
       });
     }
+
+    // S3-Remediation: Enforce canonical institute scope on application submission
+    const applyingStudent = await tbl_student
+      .findById(req.user.userId)
+      .select("_id institute_id college_id is_deleted")
+      .lean();
+    if (!applyingStudent || applyingStudent.is_deleted) {
+      throw new NotFoundError("Student not found");
+    }
+    assertStudentInJobInstituteScope(job, applyingStudent);
 
     // Check if the student has already applied to this job
     const existingApplication = await tbl_application.findOne({
@@ -177,12 +192,14 @@ export const updateApplication = async (req, res) => {
       if (!student) {
         return res.status(StatusCodes.NOT_FOUND).json({ error: "Student associated with application not found" });
       }
-      if (user.role === "College" && student.college_id?.toString() !== user.userId) {
-        return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: student does not belong to your college" });
+      const studentInstituteId = resolveCanonicalStudentInstituteId(student);
+      if (user.role === "College" && studentInstituteId !== String(user.userId)) {
+        return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: student does not belong to your institute" });
       }
       if (user.role === "TPO") {
         const tpo = await tbl_tpo.findById(user.userId);
-        if (!tpo || student.college_id?.toString() !== tpo.tpo_college_id?.toString()) {
+        const tpoInstituteId = resolveCanonicalTpoInstituteId(tpo);
+        if (!tpo || !tpoInstituteId || studentInstituteId !== tpoInstituteId) {
           return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: student does not belong to your institution" });
         }
       }
@@ -303,14 +320,17 @@ export const getInstitutionApplications = async (req, res) => {
     let studentQuery = {};
 
     if (req.user.role === "College") {
-      studentQuery = { college_id: req.user.userId };
+      studentQuery = {
+        $or: [{ institute_id: req.user.userId }, { college_id: req.user.userId }],
+      };
     } else if (req.user.role === "TPO") {
       const tpo = await tbl_tpo.findById(req.user.userId);
       if (!tpo) {
         return res.status(StatusCodes.NOT_FOUND).json({ error: "TPO not found" });
       }
+      const tpoInstId = resolveCanonicalTpoInstituteId(tpo);
       studentQuery = {
-        college_id: tpo.tpo_college_id,
+        $or: [{ institute_id: tpoInstId }, { college_id: tpoInstId }],
         degree_id: tpo.tpo_degree_id,
       };
     } else {

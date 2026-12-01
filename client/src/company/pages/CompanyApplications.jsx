@@ -98,7 +98,7 @@ const CompanyApplications = () => {
   const filteredApplications = applications.filter((app) => {
     const student = app.student_id || {};
     const job = app.job_id || {};
-    const collegeName = student.college_id?.college_name || "";
+    const collegeName = student.institute_id?.college_name || student.college_id?.college_name || "";
     const universityName = student.university_id?.university_name || "";
     const name = student.student_name || "";
     const email = student.student_email || "";
@@ -254,7 +254,7 @@ const CompanyApplications = () => {
               {filteredApplications.map((app) => {
                 const student = app.student_id || {};
                 const job = app.job_id || {};
-                const college = student.college_id?.college_name || "-";
+                const college = student.institute_id?.college_name || student.college_id?.college_name || "-";
                 const university = student.university_id?.university_name || "-";
                 const status = app.final_result || "pending";
 

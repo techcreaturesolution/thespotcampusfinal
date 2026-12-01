@@ -19,6 +19,7 @@ import {
   WORK_MODE,
 } from "../../utils/constants.js";
 import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
+import { resolveCanonicalStudentInstituteId } from "../../utils/instituteScope.js";
 import { companyHiringHistoryService } from "../companyHiringHistory/companyHiringHistory.service.js";
 import { recordAuditLog } from "../audit/audit.service.js";
 import {
@@ -198,11 +199,12 @@ export const getJobs = async (req, res) => {
 
     const appliedJobIds = new Set(applications.map((a) => String(a.job_id)));
     const matchingCompanyIds = matchingCompanies.map((c) => c._id);
+    const studentInstituteId = resolveCanonicalStudentInstituteId(student);
     const mongoFilter = buildStudentJobSearchMongoFilter(
       parsed,
       {
         studentCollegeId: student?.college_id || null,
-        studentInstituteId: student?.institute_id || student?.college_id || null,
+        studentInstituteId,
         matchingCompanyIds,
       },
       now,
@@ -423,7 +425,7 @@ export const getJob = async (req, res) => {
       const student = await tbl_student.findById(req.user.userId).select("institute_id college_id").lean();
       viewerActor = {
         ...req.user,
-        institute_id: student?.institute_id || student?.college_id || null,
+        institute_id: resolveCanonicalStudentInstituteId(student),
       };
     }
 
