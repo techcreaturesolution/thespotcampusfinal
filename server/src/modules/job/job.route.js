@@ -21,6 +21,22 @@ import {
   assignReviewerHandler,
   updateJobDeadlineHandler,
 } from "./job.controller.js";
+import {
+  createEligibilityOverrideHandler,
+  deleteSingleEligibilityRuleHandler,
+  evaluateBulkEligibilityHandler,
+  evaluateEligibilityHandler,
+  getEligibilityRegistryHandler,
+  getEligibilityResultsHandler,
+  getEligibilityWithOverrideHandler,
+  getJobEligibilityRulesHandler,
+  getOpportunityEligibilityHistoryHandler,
+  getStudentEligibilityHistoryHandler,
+  getStudentEligibilityResultHandler,
+  revertEligibilityOverrideHandler,
+  upsertJobEligibilityRulesHandler,
+  upsertSingleEligibilityRuleHandler,
+} from "../eligibility/eligibilityRule.controller.js";
 import { validateIdParam, jobValidation } from "../../middleware/validationMiddleware.js";
 import { JOB_LIFECYCLE_ACTIONS, JOB_TYPE } from "../../utils/constants.js";
 
@@ -30,6 +46,7 @@ router.route("/internships").get((req, res, next) => {
   return getAllJobs(req, res, next);
 });
 router.route("/counts").get(getJobCounts);
+router.route("/eligibility-rules/registry").get(getEligibilityRegistryHandler);
 router.route("/review-queue").get(getReviewQueueHandler);
 router.route("/expire-due").post(expireDueJobsHandler);
 router.route("/college").get(getAllJobsClg);
@@ -54,6 +71,35 @@ router.route("/:id/complete-hiring").post(validateIdParam, createLifecycleAction
 router.route("/:id/close").post(validateIdParam, createLifecycleActionHandler(JOB_LIFECYCLE_ACTIONS.CLOSE));
 router.route("/:id/cancel").post(validateIdParam, createLifecycleActionHandler(JOB_LIFECYCLE_ACTIONS.CANCEL));
 router.route("/:id/archive").post(validateIdParam, createLifecycleActionHandler(JOB_LIFECYCLE_ACTIONS.ARCHIVE));
+router
+  .route("/:id/eligibility-rules")
+  .get(validateIdParam, getJobEligibilityRulesHandler)
+  .post(validateIdParam, upsertJobEligibilityRulesHandler)
+  .put(validateIdParam, upsertJobEligibilityRulesHandler);
+router
+  .route("/:id/eligibility-rules/:ruleId")
+  .put(validateIdParam, upsertSingleEligibilityRuleHandler)
+  .delete(validateIdParam, deleteSingleEligibilityRuleHandler);
+router.route("/:id/eligibility/evaluate").post(validateIdParam, evaluateEligibilityHandler);
+router.route("/:id/eligibility/evaluate-bulk").post(validateIdParam, evaluateBulkEligibilityHandler);
+router.route("/:id/eligibility/results").get(validateIdParam, getEligibilityResultsHandler);
+router
+  .route("/:id/eligibility/results/:studentId")
+  .get(validateIdParam, getStudentEligibilityResultHandler);
+router
+  .route("/:id/eligibility/overrides/:studentId")
+  .get(validateIdParam, getEligibilityWithOverrideHandler)
+  .post(validateIdParam, createEligibilityOverrideHandler)
+  .delete(validateIdParam, revertEligibilityOverrideHandler);
+router
+  .route("/:id/eligibility/overrides/:studentId/revert")
+  .post(validateIdParam, revertEligibilityOverrideHandler);
+router
+  .route("/:id/eligibility/history")
+  .get(validateIdParam, getOpportunityEligibilityHistoryHandler);
+router
+  .route("/:id/eligibility/history/:studentId")
+  .get(validateIdParam, getStudentEligibilityHistoryHandler);
 router
   .route("/:id")
   .get(validateIdParam, getJob)

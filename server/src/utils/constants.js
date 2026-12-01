@@ -147,6 +147,12 @@ export const RECRUITER_PERMISSIONS = Object.freeze({
   // S2-08: Company Lifecycle
   MANAGE_COMPANY_LIFECYCLE: "MANAGE_COMPANY_LIFECYCLE",
   VIEW_LIFECYCLE_HISTORY: "VIEW_LIFECYCLE_HISTORY",
+  // S4-15: Eligibility Manual Override
+  ELIGIBILITY_OVERRIDE: "ELIGIBILITY_OVERRIDE",
+});
+
+export const ELIGIBILITY_PERMISSIONS = Object.freeze({
+  OVERRIDE: "ELIGIBILITY_OVERRIDE",
 });
 
 // S2-10: Platform-level Company Master permissions (non-Recruiter roles)

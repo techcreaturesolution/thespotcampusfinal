@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { FiPlus, FiTrash2, FiChevronDown, FiChevronUp, FiX, FiBriefcase } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
+import EligibilityRulesSection from "./EligibilityRulesSection";
 
 const ROUND_TYPES = [
   { value: "mcq", label: "MCQ Exam" },
@@ -290,7 +291,8 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
               <Loading />
             </div>
           ) : (
-            <form id="job-modal-form" onSubmit={handleSubmit} className="space-y-6">
+            <>
+              <form id="job-modal-form" onSubmit={handleSubmit} className="space-y-6">
               {/* Job Details */}
               <div className="bg-[#f8f9ff]/60 rounded-2xl border border-indigo-100/50 p-5 space-y-4">
                 <h4 className="text-[10px] font-extrabold text-slate-555 uppercase tracking-wider">Job Details</h4>
@@ -547,6 +549,8 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
                 )}
               </div>
             </form>
+            {isEditMode && jobId && <EligibilityRulesSection jobId={jobId} />}
+            </>
           )}
         </div>
 

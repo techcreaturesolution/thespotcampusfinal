@@ -16,6 +16,8 @@ import {
 } from "../../utils/instituteScope.js";
 import { checkApplicationEligibility, parseJobDeadline } from "../job/jobLifecycle.service.js";
 import { resolveResumeForApplicationSubmission } from "../resumeVersions/jobResumeConfig.service.js";
+import { evaluateJobApplicationEligibility } from "../eligibility/eligibilityRule.service.js";
+import { sanitizeEligibilityResultForStudent } from "../eligibility/rejectionReason.service.js";
 
 export const getAllApplications = async (req, res) => {
   try {
@@ -84,6 +86,18 @@ export const createApplication = async (req, res) => {
     });
     if (existingApplication) {
       return res.status(StatusCodes.BAD_REQUEST).json({ error: "You have already applied for this job" });
+    }
+
+    // S4-12: Authoritative server-side automatic eligibility check before submission
+    const autoEligibility = await evaluateJobApplicationEligibility(job, req.user.userId);
+    if (!autoEligibility.eligible) {
+      const safeEvaluation = sanitizeEligibilityResultForStudent(autoEligibility);
+      return res.status(StatusCodes.FORBIDDEN).json({
+        code: "ELIGIBILITY_CRITERIA_NOT_MET",
+        error: "You do not meet the eligibility criteria for this opportunity",
+        rejection_reasons: safeEvaluation.rejection_reasons || [],
+        evaluation: safeEvaluation,
+      });
     }
 
     // Check if the student has an active paid subscription plan

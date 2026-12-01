@@ -102,6 +102,15 @@ const OpeningList = () => {
       } else if (error?.response?.data?.code === "APPLICATION_DEADLINE_PASSED") {
         toast.error(error?.response?.data?.msg || "Applications for this opportunity are now closed.");
         fetchJobs();
+      } else if (error?.response?.data?.code === "ELIGIBILITY_CRITERIA_NOT_MET") {
+        const reasons = Array.isArray(error?.response?.data?.rejection_reasons)
+          ? error.response.data.rejection_reasons.map((r) => r.message).filter(Boolean)
+          : [];
+        toast.error(
+          reasons.length > 0
+            ? `Not eligible: ${reasons.join(" • ")}`
+            : error?.response?.data?.error || "You do not meet the eligibility criteria for this opportunity",
+        );
       } else {
         toast.error(error?.response?.data?.msg || error?.response?.data?.error || "Failed to apply");
       }
