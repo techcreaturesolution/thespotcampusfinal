@@ -100,6 +100,7 @@ const UniversityManageCollege = lazy(() => import("./university/pages/ManageColl
 const TpoManageJob = lazy(() => import("./tpo/pages/ManageJob"));
 const TpoManageStudent = lazy(() => import("./tpo/pages/ManageStudent"));
 const TpoApplications = lazy(() => import("./tpo/pages/TpoApplications"));
+const PlacementDrivesPage = lazy(() => import("./common/pages/PlacementDrives"));
 
 
 
@@ -176,6 +177,7 @@ const router = createBrowserRouter([
       { path: "admin/manage-company", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageCompany /></RoleGuard> },
       { path: "admin/manage-student", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageStudent /></RoleGuard> },
       { path: "admin/manage-tpo", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageTpo /></RoleGuard> },
+      { path: "admin/placement-drives", element: <RoleGuard allowedRoles={["Admin"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "admin/manage-recruitment-plans", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageRecruitmentPlans /></RoleGuard> },
       { path: "admin/preparation/subjects", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageSubjects /></RoleGuard> },
       { path: "admin/preparation/questions", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageQuestions /></RoleGuard> },
@@ -190,6 +192,7 @@ const router = createBrowserRouter([
       // Student Pages
       { path: "student/job-finder", element: <StudentJobFinder /> },
       { path: "student/opening-list", element: <StudentOpeningList /> },
+      { path: "student/placement-drives", element: <RoleGuard allowedRoles={["Student"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "student/apply-list", element: <StudentApplyList /> },
       { path: "student/exam-paper/:id", element: <StudentExamPaper /> },
       { path: "student/exam-result/:id", element: <StudentExamResult /> },
@@ -230,6 +233,7 @@ const router = createBrowserRouter([
 
       // College Pages
       { path: "college/manage-job", element: <RoleGuard allowedRoles={["College"]}><CollegeManageJob /></RoleGuard> },
+      { path: "college/placement-drives", element: <RoleGuard allowedRoles={["College"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "college/manage-student", element: <RoleGuard allowedRoles={["College"]}><CollegeManageStudent /></RoleGuard> },
       { path: "college/manage-degree", element: <RoleGuard allowedRoles={["College"]}><CollegeManageDegree /></RoleGuard> },
       { path: "college/manage-branch", element: <RoleGuard allowedRoles={["College"]}><CollegeManageBranch /></RoleGuard> },
@@ -246,6 +250,7 @@ const router = createBrowserRouter([
 
       // TPO Pages
       { path: "tpo/manage-job", element: <RoleGuard allowedRoles={["TPO"]}><TpoManageJob /></RoleGuard> },
+      { path: "tpo/placement-drives", element: <RoleGuard allowedRoles={["TPO"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "tpo/manage-student", element: <RoleGuard allowedRoles={["TPO"]}><TpoManageStudent /></RoleGuard> },
       { path: "tpo/applications", element: <RoleGuard allowedRoles={["TPO"]}><TpoApplications /></RoleGuard> },
       { path: "tpo/profile", element: <RoleGuard allowedRoles={["TPO"]}><Profile /></RoleGuard> },

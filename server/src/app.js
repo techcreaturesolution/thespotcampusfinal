@@ -25,6 +25,8 @@ import { requireIdempotency } from "./modules/idempotency/idempotencyMiddleware.
 
 // Routers
 import JobRouter from "./modules/job/job.route.js";
+import PlacementDriveRouter from "./modules/placementDrive/placementDrive.route.js";
+import NotificationRouter from "./modules/notifications/notification.route.js";
 import StatsRouter from "./modules/dashboard/dashboard.route.js";
 import UniversityRouter from "./modules/university/university.route.js";
 import CompanyRouter from "./modules/company/company.route.js";
@@ -181,6 +183,8 @@ app.post("/api/csp-report", (req, res) => {
 // Mount Routes directly
 app.use("/api/job-finder", authenticateUser, JobFinderRouter);
 app.use("/api/jobs", authenticateUser, JobRouter);
+app.use("/api/placement-drives", authenticateUser, PlacementDriveRouter);
+app.use("/api/notifications", authenticateUser, NotificationRouter);
 app.use("/api/stats", authenticateUser, StatsRouter);
 app.use("/api/contact", ContactRouter);
 app.use("/api/university", UniversityRouter);

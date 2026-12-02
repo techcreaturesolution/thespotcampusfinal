@@ -6,7 +6,7 @@ import {
   FiHome, FiBriefcase, FiUsers, FiBookOpen,
   FiLogOut, FiMenu, FiX, FiUser, FiFileText, FiGrid,
   FiMessageSquare, FiVideo, FiLayers, FiDollarSign, FiCpu, FiBook,
-  FiBookmark, FiChevronDown, FiChevronUp, FiSearch, FiAward, FiClock, FiBell,
+  FiBookmark, FiChevronDown, FiChevronUp, FiSearch, FiAward, FiClock, FiBell, FiCalendar,
 } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import AdminDashboard from "../../admin/pages/AdminDashboard";
@@ -75,6 +75,7 @@ const DashboardLayout = () => {
         { path: "/dashboard/admin/manage-university", icon: <FiGrid />, label: "Universities" },
         { path: "/dashboard/admin/manage-college", icon: <FiBookOpen />, label: "Colleges" },
         { path: "/dashboard/admin/manage-company", icon: <FiBriefcase />, label: "Companies" },
+        { path: "/dashboard/admin/placement-drives", icon: <FiCalendar />, label: "Placement Drives" },
         { path: "/dashboard/admin/manage-student", icon: <FiUsers />, label: "Students" },
         { path: "/dashboard/admin/manage-tpo", icon: <FiUser />, label: "TPOs" },
         { path: "/dashboard/admin/manage-recruitment-plans", icon: <FiDollarSign />, label: "Subscription Plans" },
@@ -135,6 +136,7 @@ const DashboardLayout = () => {
         return [...base,
         { path: "/dashboard/student/job-finder", icon: <FiSearch />, label: "Job Finder (Market)" },
         { path: "/dashboard/student/opening-list", icon: <FiBriefcase />, label: "Job Openings" },
+        { path: "/dashboard/student/placement-drives", icon: <FiCalendar />, label: "Placement Drives" },
         { path: "/dashboard/student/apply-list", icon: <FiFileText />, label: "My Applications" },
         { path: "/dashboard/student/preparation", icon: <FiBook />, label: "Preparation" },
         {
@@ -158,6 +160,7 @@ const DashboardLayout = () => {
       case "College":
         return [...base,
         { path: "/dashboard/college/manage-job", icon: <FiBriefcase />, label: "Jobs" },
+        { path: "/dashboard/college/placement-drives", icon: <FiCalendar />, label: "Placement Drives" },
         { path: "/dashboard/college/manage-student", icon: <FiUsers />, label: "Students" },
         { path: "/dashboard/college/applications", icon: <FiUsers />, label: "Applicants" },
         { path: "/dashboard/college/manage-degree", icon: <FiBookOpen />, label: "Degrees" },
@@ -174,6 +177,7 @@ const DashboardLayout = () => {
       case "TPO":
         return [...base,
         { path: "/dashboard/tpo/manage-job", icon: <FiBriefcase />, label: "Jobs" },
+        { path: "/dashboard/tpo/placement-drives", icon: <FiCalendar />, label: "Placement Drives" },
         { path: "/dashboard/tpo/manage-student", icon: <FiUsers />, label: "Students" },
         { path: "/dashboard/tpo/applications", icon: <FiUsers />, label: "Applicants" },
         ];

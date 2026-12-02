@@ -155,6 +155,30 @@ export const ELIGIBILITY_PERMISSIONS = Object.freeze({
   OVERRIDE: "ELIGIBILITY_OVERRIDE",
 });
 
+// S5-01: Placement Drive Management
+export const PLACEMENT_DRIVE_TYPES = Object.freeze({
+  ON_CAMPUS: "ON_CAMPUS",
+  OFF_CAMPUS: "OFF_CAMPUS",
+  VIRTUAL: "VIRTUAL",
+  POOL: "POOL",
+});
+
+export const PLACEMENT_DRIVE_STATUS = Object.freeze({
+  DRAFT: "DRAFT",
+  SCHEDULED: "SCHEDULED",
+  PUBLISHED: "PUBLISHED",
+  IN_PROGRESS: "IN_PROGRESS",
+  COMPLETED: "COMPLETED",
+  CANCELLED: "CANCELLED",
+  ARCHIVED: "ARCHIVED",
+});
+
+export const PLACEMENT_DRIVE_MODES = Object.freeze({
+  PHYSICAL: "PHYSICAL",
+  VIRTUAL: "VIRTUAL",
+  HYBRID: "HYBRID",
+});
+
 // S2-10: Platform-level Company Master permissions (non-Recruiter roles)
 export const COMPANY_MASTER_PERMISSIONS = Object.freeze({
   VIEW_COMPANY: "VIEW_COMPANY",
