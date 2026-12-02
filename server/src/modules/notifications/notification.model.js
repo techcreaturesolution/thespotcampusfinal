@@ -19,6 +19,14 @@ export const DRIVE_NOTIFICATION_EVENTS = Object.freeze([
   "DRIVE_CALENDAR_RESCHEDULED",
   "DRIVE_CALENDAR_CANCELLED",
   "DRIVE_REMINDER",
+  "APPLICATION_SUBMITTED",
+  "APPLICATION_NEW_RECEIVED",
+  "APPLICATION_STATUS_CHANGED",
+  "APPLICATION_SHORTLISTED",
+  "APPLICATION_REJECTED",
+  "APPLICATION_SELECTED",
+  "APPLICATION_STAGE_CHANGED",
+  "APPLICATION_WITHDRAWN",
 ]);
 
 const NotificationSchema = new mongoose.Schema(
@@ -42,6 +50,12 @@ const NotificationSchema = new mongoose.Schema(
     drive_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "PlacementDrive",
+      default: null,
+      index: true,
+    },
+    application_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_application",
       default: null,
       index: true,
     },

@@ -194,6 +194,9 @@ describe("S5-01 Client Placement Drive Validation & UI Wiring", () => {
     assert.match(pageSrc, /\/calendar\/export/);
     assert.match(pageSrc, /\/notifications/);
     assert.match(pageSrc, /\/notifications\/preferences/);
+    assert.match(pageSrc, /ApplyResumeModal/);
+    assert.match(pageSrc, /placementDriveId/);
+    assert.match(pageSrc, /Apply to Job/);
 
     assert.equal(getStudentDriveRegistrationAction({ status: "CANCELLED" }).label, "Drive Cancelled");
     assert.equal(getStudentDriveRegistrationAction({ status: "COMPLETED" }).label, "Registration Closed");

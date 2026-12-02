@@ -9,6 +9,7 @@ import tbl_company_recruiter from "../companyRecruiters/companyRecruiter.model.j
 import tbl_jobpost from "../job/job.model.js";
 import tbl_tpo from "../tpo/tpo.model.js";
 import tbl_student from "../student/student.model.js";
+import tbl_application from "../application/application.model.js";
 import EligibilityRuleSet from "../eligibility/eligibilityRule.model.js";
 import { evaluateEligibilityRuleSet } from "../eligibility/eligibilityRule.engine.js";
 import { loadBatchStudentEligibilityContexts } from "../eligibility/eligibilityContext.service.js";
@@ -731,10 +732,30 @@ export async function listPlacementDrives(actor, query = {}) {
       : Promise.resolve(0),
   ]);
 
-  const drives =
+  let drives =
     actor.role === "Student"
       ? rawDrives.map((d) => sanitizeDriveForStudent(d, actor.userId))
       : rawDrives;
+
+  if (actor.role === "Student" && drives.length > 0 && canExecuteModelOp(tbl_application, "find")) {
+    const linkedJobIds = drives
+      .map((d) => (typeof d.job_id === "object" ? d.job_id?._id : d.job_id))
+      .filter(Boolean);
+    if (linkedJobIds.length > 0) {
+      const existingApps = await tbl_application
+        .find({ student_id: actor.userId, job_id: { $in: linkedJobIds } })
+        .select("_id job_id")
+        .lean();
+      const appByJobId = new Map(
+        (existingApps || []).map((a) => [String(a.job_id), String(a._id)]),
+      );
+      drives = drives.map((d) => {
+        const jid = typeof d.job_id === "object" ? d.job_id?._id : d.job_id;
+        const appId = jid ? appByJobId.get(String(jid)) || null : null;
+        return { ...d, has_applied: Boolean(appId), my_application_id: appId };
+      });
+    }
+  }
 
   return { drives, total, page: safePage, limit: safeLimit };
 }

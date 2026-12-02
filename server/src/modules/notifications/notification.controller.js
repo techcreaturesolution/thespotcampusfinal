@@ -1,6 +1,7 @@
 import { StatusCodes } from "http-status-codes";
 import {
   getNotificationPreferences,
+  getUnreadNotificationCount,
   listUserNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -9,6 +10,11 @@ import {
 
 export const listUserNotificationsHandler = async (req, res) => {
   const data = await listUserNotifications(req.user, req.query || {});
+  res.status(StatusCodes.OK).json(data);
+};
+
+export const getUnreadNotificationCountHandler = async (req, res) => {
+  const data = await getUnreadNotificationCount(req.user);
   res.status(StatusCodes.OK).json(data);
 };
 

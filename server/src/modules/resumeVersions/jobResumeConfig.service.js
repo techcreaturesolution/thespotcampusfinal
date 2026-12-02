@@ -341,16 +341,181 @@ export async function removeJobResumeConfig(actor, jobId) {
 }
 
 /**
+ * Resolves a resume by explicit ID (ResumeVersion or RESUME Document) with strict ownership
+ * and active lifecycle checks. Never leaks another student's resume metadata.
+ */
+async function verifyOwnedResumeByAnyId(studentId, rawResumeId) {
+  if (!rawResumeId || !mongoose.Types.ObjectId.isValid(rawResumeId)) {
+    throw new BadRequestError("Valid resumeId is required");
+  }
+
+  const rv = await ResumeVersion.findById(rawResumeId).lean();
+  if (rv) {
+    if (String(rv.student_id) !== String(studentId)) {
+      throw new UnauthorizedError("You are not authorized to use this resume");
+    }
+    if (rv.is_deleted || rv.status !== RESUME_VERSION_STATUS.ACTIVE) {
+      throw new NotFoundError("This resume is no longer available");
+    }
+    return {
+      source_type: RESUME_CONFIG_SOURCE_TYPES.RESUME_VERSION,
+      resume_version_id: rv._id,
+      document_id: null,
+      resource: rv,
+    };
+  }
+
+  const doc = await DocumentModel.findById(rawResumeId).lean();
+  if (doc) {
+    if (String(doc.owner_id) !== String(studentId)) {
+      throw new UnauthorizedError("You are not authorized to use this resume");
+    }
+    if (
+      doc.is_deleted ||
+      doc.status !== DOCUMENT_STATUS.ACTIVE ||
+      doc.document_type !== DOCUMENT_TYPES.RESUME
+    ) {
+      throw new NotFoundError("This resume is no longer available");
+    }
+    return {
+      source_type: RESUME_CONFIG_SOURCE_TYPES.DOCUMENT,
+      resume_version_id: null,
+      document_id: doc._id,
+      resource: doc,
+    };
+  }
+
+  const legacy = await tbl_resume.findById(rawResumeId).lean();
+  if (legacy) {
+    if (String(legacy.student_id) !== String(studentId)) {
+      throw new UnauthorizedError("You are not authorized to use this resume");
+    }
+    if (!legacy.ai_compiled_html) {
+      throw new NotFoundError("This resume is no longer available");
+    }
+    return {
+      source_type: "LEGACY_CV",
+      resume_version_id: null,
+      document_id: null,
+      legacy_resume_id: legacy._id,
+      resource: { ...legacy, title: "Compiled Profile CV" },
+    };
+  }
+
+  throw new NotFoundError("Selected resume was not found");
+}
+
+/**
+ * S6-02: Lists all active selectable resumes for the authenticated student
+ * (ResumeVersions + active RESUME documents + compiled legacy CV if present).
+ * Returns minimal selection fields without private storage keys.
+ */
+export async function listStudentSelectableResumes(studentId) {
+  if (!studentId || !mongoose.Types.ObjectId.isValid(studentId)) {
+    throw new UnauthorizedError("Valid authenticated student is required");
+  }
+
+  const [versions, documents, legacy] = await Promise.all([
+    ResumeVersion.find({
+      student_id: studentId,
+      is_deleted: false,
+      status: RESUME_VERSION_STATUS.ACTIVE,
+    })
+      .select("_id name target_role version_number is_default updatedAt createdAt")
+      .sort({ is_default: -1, updatedAt: -1 })
+      .lean(),
+    DocumentModel.find({
+      owner_id: studentId,
+      document_type: DOCUMENT_TYPES.RESUME,
+      is_deleted: false,
+      status: DOCUMENT_STATUS.ACTIVE,
+    })
+      .select("_id title original_filename version_number updatedAt createdAt")
+      .sort({ updatedAt: -1 })
+      .lean(),
+    tbl_resume.findOne({ student_id: studentId }).select("_id ai_compiled_html updatedAt").lean(),
+  ]);
+
+  const items = [];
+  for (const rv of versions || []) {
+    items.push({
+      id: String(rv._id),
+      source_type: RESUME_CONFIG_SOURCE_TYPES.RESUME_VERSION,
+      name: rv.name || "Untitled Resume",
+      fileName: null,
+      targetRole: rv.target_role || "",
+      version: rv.version_number ? `v${rv.version_number}` : "v1",
+      isDefault: Boolean(rv.is_default),
+      updatedAt: rv.updatedAt || rv.createdAt || null,
+    });
+  }
+
+  for (const doc of documents || []) {
+    items.push({
+      id: String(doc._id),
+      source_type: RESUME_CONFIG_SOURCE_TYPES.DOCUMENT,
+      name: doc.title || doc.original_filename || "Uploaded Resume",
+      fileName: doc.original_filename || null,
+      targetRole: "",
+      version: doc.version_number ? `v${doc.version_number}` : "v1",
+      isDefault: false,
+      updatedAt: doc.updatedAt || doc.createdAt || null,
+    });
+  }
+
+  if (legacy && legacy.ai_compiled_html) {
+    items.push({
+      id: String(legacy._id),
+      source_type: "LEGACY_CV",
+      name: "Compiled Profile CV",
+      fileName: null,
+      targetRole: "",
+      version: "legacy",
+      isDefault: items.length === 0,
+      updatedAt: legacy.updatedAt || null,
+    });
+  }
+
+  return items;
+}
+
+/**
  * Resolves and snapshots the authoritative resume for application submission.
  * Ensures later resume edits/deletions NEVER alter historical application evidence.
  */
 export async function resolveResumeForApplicationSubmission(studentId, jobId, overrideBody = {}) {
   const now = new Date();
 
-  // Optional direct resume selection passed during apply
-  if (overrideBody?.source_type && (overrideBody?.resume_version_id || overrideBody?.document_id)) {
-    const verified = await verifyOwnedResumeResource(studentId, overrideBody);
+  const explicitResumeId =
+    overrideBody?.resumeId ||
+    overrideBody?.resume_id ||
+    overrideBody?.resume_version_id ||
+    overrideBody?.document_id ||
+    null;
+
+  // S6-02: Explicit resume selection passed during apply (never silently fall back on invalid/unauthorized ID)
+  if (explicitResumeId !== null && explicitResumeId !== undefined && explicitResumeId !== "") {
+    if (overrideBody?.source_type && overrideBody.source_type !== "LEGACY_CV") {
+      const verified = await verifyOwnedResumeResource(studentId, {
+        source_type: overrideBody.source_type,
+        resume_version_id:
+          overrideBody.source_type === RESUME_CONFIG_SOURCE_TYPES.RESUME_VERSION
+            ? explicitResumeId
+            : overrideBody.resume_version_id,
+        document_id:
+          overrideBody.source_type === RESUME_CONFIG_SOURCE_TYPES.DOCUMENT
+            ? explicitResumeId
+            : overrideBody.document_id,
+      });
+      return buildImmutableSnapshot(verified, "EXPLICIT_SUBMISSION", now);
+    }
+    const verified = await verifyOwnedResumeByAnyId(studentId, explicitResumeId);
     return buildImmutableSnapshot(verified, "EXPLICIT_SUBMISSION", now);
+  }
+
+  // Reject partial/invalid source_type without an ID
+  if (overrideBody?.source_type && overrideBody.source_type !== "LEGACY_CV") {
+    throw new BadRequestError("Valid resumeId is required for explicit resume selection");
   }
 
   const config = await JobResumeConfig.findOne({ student_id: studentId, job_id: jobId }).lean();
@@ -408,6 +573,7 @@ export async function resolveResumeForApplicationSubmission(studentId, jobId, ov
       selection_origin: "LEGACY_FALLBACK",
       resume_version_id: null,
       document_id: null,
+      legacy_resume_id: legacyResume._id || null,
       title: "Compiled Profile CV",
       target_role: "",
       content_hash: crypto
@@ -429,6 +595,7 @@ function buildImmutableSnapshot(verified, selectionOrigin, now) {
     selection_origin: selectionOrigin,
     resume_version_id: verified.resume_version_id || null,
     document_id: verified.document_id || null,
+    legacy_resume_id: verified.legacy_resume_id || null,
     title: res.name || res.title || res.original_filename || "Resume",
     target_role: res.target_role || "",
     content_hash: crypto.createHash("sha256").update(String(hashInput)).digest("hex"),

@@ -5,6 +5,7 @@ import { FiBriefcase, FiMapPin, FiClock, FiFileText, FiSearch, FiX } from "react
 import customFetch from "../../utils/customFetch";
 import PageHeader from "../../common/components/PageHeader";
 import JobResumeConfigModal from "../components/JobResumeConfigModal";
+import ApplyResumeModal from "../components/ApplyResumeModal";
 import {
   JOB_SORT_OPTIONS,
   JOB_TYPE_FILTER_OPTIONS,
@@ -29,6 +30,7 @@ const OpeningList = () => {
   const [page, setPage] = useState(initialFilters.page);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1, hasNext: false, hasPrevious: false });
   const [resumeConfigJob, setResumeConfigJob] = useState(null);
+  const [applyTargetJob, setApplyTargetJob] = useState(null);
   const abortRef = useRef(null);
 
   const fetchJobs = async (overridePage = page) => {
@@ -85,36 +87,6 @@ const OpeningList = () => {
     setSkillsFilter("");
     setSort("newest");
     setPage(1);
-  };
-
-  const handleApply = async (jobId) => {
-    try {
-      await customFetch.post(`/application/${jobId}`);
-      toast.success("Applied successfully!");
-      fetchJobs();
-    } catch (error) {
-      if (error?.response?.data?.error === "payment_required") {
-        toast.warning(error?.response?.data?.msg || "An active subscription plan is required to apply. Redirecting to plans...");
-        navigate("/dashboard/student/plans");
-      } else if (error?.response?.data?.error === "cv_required") {
-        toast.warning(error?.response?.data?.msg || "Please generate and compile your CV first. Redirecting to CV builder...");
-        navigate("/dashboard/student/ai-cv-builder");
-      } else if (error?.response?.data?.code === "APPLICATION_DEADLINE_PASSED") {
-        toast.error(error?.response?.data?.msg || "Applications for this opportunity are now closed.");
-        fetchJobs();
-      } else if (error?.response?.data?.code === "ELIGIBILITY_CRITERIA_NOT_MET") {
-        const reasons = Array.isArray(error?.response?.data?.rejection_reasons)
-          ? error.response.data.rejection_reasons.map((r) => r.message).filter(Boolean)
-          : [];
-        toast.error(
-          reasons.length > 0
-            ? `Not eligible: ${reasons.join(" • ")}`
-            : error?.response?.data?.error || "You do not meet the eligibility criteria for this opportunity",
-        );
-      } else {
-        toast.error(error?.response?.data?.msg || error?.response?.data?.error || "Failed to apply");
-      }
-    }
   };
 
   if (loading) return <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600" /></div>;
@@ -291,7 +263,7 @@ const OpeningList = () => {
                 </button>
               ) : (
                 <button 
-                  onClick={() => handleApply(job._id)} 
+                  onClick={() => setApplyTargetJob(job)} 
                   className="bg-[#3730a3] hover:bg-[#2e288a] text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-200 shadow-sm hover:shadow-md w-full text-xs uppercase tracking-wider active:scale-95"
                 >
                   Apply Now
@@ -338,6 +310,20 @@ const OpeningList = () => {
         isOpen={Boolean(resumeConfigJob)}
         onClose={() => setResumeConfigJob(null)}
         job={resumeConfigJob}
+      />
+
+      <ApplyResumeModal
+        isOpen={Boolean(applyTargetJob)}
+        onClose={() => setApplyTargetJob(null)}
+        job={applyTargetJob}
+        onSuccess={fetchJobs}
+        onPaymentRequired={() => navigate("/dashboard/student/plans")}
+        onCvRequired={() => navigate("/dashboard/student/ai-cv-builder")}
+        onDeadlinePassed={(msg) => {
+          // APPLICATION_DEADLINE_PASSED
+          toast.error(msg || "Applications for this opportunity are now closed.");
+          fetchJobs();
+        }}
       />
     </div>
   );

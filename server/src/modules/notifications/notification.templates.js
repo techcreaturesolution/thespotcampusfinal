@@ -14,18 +14,24 @@ const MANDATORY_EVENTS = new Set([
   "DRIVE_CANDIDATE_SELECTED",
   "DRIVE_CANDIDATE_REJECTED",
   "DRIVE_CALENDAR_CANCELLED",
+  "APPLICATION_SELECTED",
+  "APPLICATION_REJECTED",
 ]);
 
 export function renderDriveNotificationTemplate(eventType, context = {}) {
   const driveName = String(context.driveName || "Placement Drive").trim();
+  const jobTitle = String(context.jobTitle || "Opportunity").trim();
   const companyName = String(context.companyName || "").trim();
   const stageName = String(context.stageName || "").trim();
+  const newStatus = String(context.newStatus || "").trim();
   const attendanceStatus = String(context.attendanceStatus || "").trim();
   const whenText = String(context.whenText || "").trim();
   const prefix = companyName ? `${companyName} — ${driveName}` : driveName;
+  const appTarget = companyName ? `${jobTitle} at ${companyName}` : jobTitle;
 
   let title = driveName;
   let message = `Update for ${prefix}.`;
+  let deepLink = "/dashboard";
 
   switch (eventType) {
     case "DRIVE_PUBLISHED":
@@ -65,6 +71,54 @@ export function renderDriveNotificationTemplate(eventType, context = {}) {
       title = `Attendance ${eventType === "DRIVE_ATTENDANCE_CORRECTED" ? "Updated" : "Recorded"}: ${driveName}`;
       message = `Your attendance for ${prefix} is marked as ${attendanceStatus || "RECORDED"}.`;
       break;
+    case "APPLICATION_SUBMITTED":
+      title = `Application Submitted: ${jobTitle}`;
+      message = `Your application for ${appTarget} has been submitted successfully.`;
+      deepLink = "/dashboard/student/apply";
+      break;
+    case "APPLICATION_NEW_RECEIVED":
+      title = `New Application Received: ${jobTitle}`;
+      message = `A candidate submitted an application for ${appTarget}.`;
+      deepLink = context.recipientRole === "TPO" ? "/dashboard/tpo/applications" : "/dashboard/company/applications";
+      break;
+    case "APPLICATION_SHORTLISTED":
+      title = `Application Shortlisted: ${jobTitle}`;
+      message = `Your application for ${appTarget} has been shortlisted.${stageName ? ` Next step: ${stageName}.` : ""}`;
+      deepLink = "/dashboard/student/apply";
+      break;
+    case "APPLICATION_SELECTED":
+      title = `Application Selected: ${jobTitle}`;
+      message = `Congratulations! You have been selected for ${appTarget}.`;
+      deepLink = "/dashboard/student/apply";
+      break;
+    case "APPLICATION_REJECTED":
+      title = `Application Update: ${jobTitle}`;
+      message = `Your application for ${appTarget} was not selected for further rounds.`;
+      deepLink = "/dashboard/student/apply";
+      break;
+    case "APPLICATION_STAGE_CHANGED":
+      title = `Stage Updated: ${jobTitle}`;
+      message = `Your application for ${appTarget} moved to ${stageName || "the next recruitment stage"}.`;
+      deepLink = "/dashboard/student/apply";
+      break;
+    case "APPLICATION_WITHDRAWN":
+      title = `Application Withdrawn: ${jobTitle}`;
+      message =
+        context.recipientRole === "Student"
+          ? `Your application for ${appTarget} has been withdrawn.`
+          : `A candidate withdrew their application for ${appTarget}.`;
+      deepLink =
+        context.recipientRole === "Student"
+          ? "/dashboard/student/apply"
+          : context.recipientRole === "TPO"
+            ? "/dashboard/tpo/applications"
+            : "/dashboard/company/applications";
+      break;
+    case "APPLICATION_STATUS_CHANGED":
+      title = `Application Status Updated: ${jobTitle}`;
+      message = `Your application for ${appTarget} is now ${newStatus || "updated"}.`;
+      deepLink = "/dashboard/student/apply";
+      break;
     case "DRIVE_STAGE_UPDATED":
       title = `Recruitment Stage Update: ${driveName}`;
       message = `Your recruitment stage for ${prefix} is now ${stageName || "updated"}.`;
@@ -103,6 +157,6 @@ export function renderDriveNotificationTemplate(eventType, context = {}) {
     html,
     text,
     isMandatory: MANDATORY_EVENTS.has(eventType),
-    deepLink: "/placement-drives",
+    deepLink: deepLink !== "/dashboard" ? deepLink : "/placement-drives",
   };
 }

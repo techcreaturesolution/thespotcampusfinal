@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { FiMenu } from "react-icons/fi";
+import NotificationBell from "./NotificationBell";
 
 const DashboardNavbar = ({ user, role, setSidebarOpen }) => {
   const displayName =
@@ -33,6 +34,7 @@ const DashboardNavbar = ({ user, role, setSidebarOpen }) => {
         <FiMenu className="w-5 h-5" />
       </button>
       <div className="flex items-center gap-3.5 ml-auto">
+        <NotificationBell />
         <div className="text-right">
           <p className="text-sm font-bold text-slate-800">{displayName}</p>
           <p className="text-[10px] font-bold uppercase tracking-wider text-[#3730a3] mt-0.5">{role}</p>

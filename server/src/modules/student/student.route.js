@@ -1,6 +1,11 @@
 import { Router } from "express";
 const router = Router();
-import { authenticateUser } from "../../middleware/authMiddleware.js";
+import {
+  authenticateUser,
+  authorizePermissions,
+} from "../../middleware/authMiddleware.js";
+import { StatusCodes } from "http-status-codes";
+import { listStudentSelectableResumes } from "../resumeVersions/jobResumeConfig.service.js";
 import { 
   uploadProfileImage, 
   uploadResume, 
@@ -29,6 +34,17 @@ router.route("/")
   .post(uploadProfileImage, validateUploadedFile, studentValidation, createStudent);
 
 router.patch("/:id/verify", authenticateUser, verifyStudent);
+
+// S6-02: Selectable resumes list for authenticated student
+router.get(
+  "/me/resumes",
+  authenticateUser,
+  authorizePermissions("Student"),
+  async (req, res) => {
+    const resumes = await listStudentSelectableResumes(req.user.userId);
+    res.status(StatusCodes.OK).json({ resumes });
+  },
+);
 
 // Student Resume/CV builder endpoints  
 router.route("/resume/me")

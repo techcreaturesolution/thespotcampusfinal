@@ -17,6 +17,7 @@ import {
 import customFetch from "../../utils/customFetch";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
+import ApplyResumeModal from "../../student/components/ApplyResumeModal";
 import {
   COMMON_TIMEZONES,
   PLACEMENT_DRIVE_MODE_OPTIONS,
@@ -83,6 +84,7 @@ const PlacementDrives = () => {
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [applyDriveTarget, setApplyDriveTarget] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifPrefs, setNotifPrefs] = useState({
     in_app_enabled: true,
@@ -1007,6 +1009,32 @@ const PlacementDrives = () => {
                         </span>
                       )}
 
+                      {["REGISTERED", "JOINED", "PARTICIPATED", "COMPLETED", "SHORTLISTED"].includes(
+                        drive.my_registration?.status,
+                      ) &&
+                        (drive.job_id?._id || drive.job_id) &&
+                        (drive.has_applied ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                            Already Applied
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setApplyDriveTarget({
+                                driveId: drive._id,
+                                job:
+                                  typeof drive.job_id === "object"
+                                    ? drive.job_id
+                                    : { _id: drive.job_id, job_title: drive.name },
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition"
+                          >
+                            Apply to Job
+                          </button>
+                        ))}
+
                       {drive.my_registration?.attendance_status && (
                         <span className="px-2 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold">
                           Attendance: {drive.my_registration.attendance_status}
@@ -1765,6 +1793,14 @@ const PlacementDrives = () => {
           </div>
         </div>
       )}
+
+      <ApplyResumeModal
+        isOpen={Boolean(applyDriveTarget)}
+        onClose={() => setApplyDriveTarget(null)}
+        job={applyDriveTarget?.job}
+        placementDriveId={applyDriveTarget?.driveId || null}
+        onSuccess={fetchDrives}
+      />
     </div>
   );
 };
