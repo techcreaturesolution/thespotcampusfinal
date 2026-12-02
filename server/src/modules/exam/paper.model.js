@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 
 const PaperSchema = new mongoose.Schema(
   {
+    institute_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_college",
+      default: null,
+    },
     exam_id: {
       type: String,
       required: true,
@@ -9,6 +14,95 @@ const PaperSchema = new mongoose.Schema(
     student_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "tbl_student",
+    },
+    placement_drive_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "PlacementDrive",
+      default: null,
+    },
+    application_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_application",
+      default: null,
+    },
+    stage_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    round_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    attempt_number: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+    expires_at: {
+      type: Date,
+      default: null,
+    },
+    submission_reason: {
+      type: String,
+      enum: ["", "manual", "timeout", "proctoring_violation", "auto_closed"],
+      default: "",
+    },
+    positive_marks: {
+      type: Number,
+      default: 0,
+    },
+    negative_marks: {
+      type: Number,
+      default: 0,
+    },
+    final_score: {
+      type: Number,
+      default: 0,
+    },
+    max_score: {
+      type: Number,
+      default: 0,
+    },
+    percentage: {
+      type: Number,
+      default: 0,
+    },
+    correct_count: {
+      type: Number,
+      default: 0,
+    },
+    incorrect_count: {
+      type: Number,
+      default: 0,
+    },
+    unanswered_count: {
+      type: Number,
+      default: 0,
+    },
+    passed: {
+      type: Boolean,
+      default: null,
+    },
+    evaluation_status: {
+      type: String,
+      enum: ["pending", "evaluated"],
+      default: "pending",
+    },
+    evaluated_at: {
+      type: Date,
+      default: null,
+    },
+    result_published: {
+      type: Boolean,
+      default: false,
+    },
+    result_published_at: {
+      type: Date,
+      default: null,
+    },
+    question_order: {
+      type: [String],
+      default: [],
     },
     answers: [
       {
@@ -89,11 +183,62 @@ const PaperSchema = new mongoose.Schema(
       enum: ["in_progress", "submitted", "auto_submitted", "evaluated"],
       default: "in_progress",
     },
+    // S7-04 Coding Round Drafts & Submissions
+    code_drafts: [
+      {
+        problem_id: { type: String, required: true },
+        language: { type: String, required: true },
+        source_code: { type: String, default: "" },
+        updated_at: { type: Date, default: Date.now },
+      },
+    ],
+    coding_submissions: [
+      {
+        submission_number: { type: Number, required: true, min: 1 },
+        problem_id: { type: String, required: true },
+        language: { type: String, required: true },
+        source_code: { type: String, required: true },
+        submitted_at: { type: Date, default: Date.now },
+        execution_status: {
+          type: String,
+          enum: ["PENDING", "QUEUED", "RUNNING", "COMPILED", "EVALUATED", "FAILED"],
+          default: "PENDING",
+        },
+        evaluation_status: {
+          type: String,
+          enum: ["PENDING", "QUEUED", "RUNNING", "COMPILED", "EVALUATED", "FAILED"],
+          default: "PENDING",
+        },
+        verdict: {
+          type: String,
+          enum: [
+            "ACCEPTED",
+            "WRONG_ANSWER",
+            "COMPILATION_ERROR",
+            "RUNTIME_ERROR",
+            "TIME_LIMIT_EXCEEDED",
+            "MEMORY_LIMIT_EXCEEDED",
+          ],
+          default: "WRONG_ANSWER",
+        },
+        score: { type: Number, default: 0 },
+        max_score: { type: Number, default: 0 },
+        passed_test_cases: { type: Number, default: 0 },
+        total_test_cases: { type: Number, default: 0 },
+        compile_output: { type: String, default: "" },
+        runtime_ms: { type: Number, default: 0 },
+        memory_kb: { type: Number, default: 0 },
+      },
+    ],
+    problems_attempted: { type: Number, default: 0 },
+    problems_solved: { type: Number, default: 0 },
   },
   { timestamps: true },
 );
 
-PaperSchema.index({ exam_id: 1, student_id: 1 });
+PaperSchema.index({ exam_id: 1, student_id: 1, attempt_number: 1 });
 PaperSchema.index({ student_id: 1, createdAt: -1 });
+PaperSchema.index({ institute_id: 1, placement_drive_id: 1, stage_id: 1 });
+PaperSchema.index({ application_id: 1, exam_id: 1 });
 
 export default mongoose.model("tbl_paper", PaperSchema);

@@ -99,28 +99,50 @@ const JobSchema = new mongoose.Schema(
     target_degree: {
       type: mongoose.Schema.Types.Mixed,
     },
-    // Multi-round recruitment
+    // Multi-round recruitment (S7-01 extended)
     has_multiple_rounds: {
       type: Boolean,
       default: false,
+    },
+    rounds_version: {
+      type: Number,
+      default: 1,
+      min: 1,
     },
     rounds: [
       {
         round_number: {
           type: Number,
           required: true,
+          min: 1,
+        },
+        round_key: {
+          type: String,
+          trim: true,
+          uppercase: true,
+          maxlength: 100,
+          default: "",
         },
         round_type: {
           type: String,
           enum: [
+            "registration",
+            "screening",
+            "assessment",
+            "aptitude",
             "mcq",
-            "technical_interview",
-            "hr_interview",
-            "coding_test",
-            "group_discussion",
             "aptitude_test",
-            "video_interview",
+            "coding",
+            "coding_test",
             "assignment",
+            "group_discussion",
+            "technical_interview",
+            "video_interview",
+            "hr_interview",
+            "document_verification",
+            "final_selection",
+            "offer",
+            "joining",
             "custom",
           ],
           required: true,
@@ -128,14 +150,44 @@ const JobSchema = new mongoose.Schema(
         round_name: {
           type: String,
           required: true,
+          trim: true,
+          maxlength: 120,
         },
         round_description: {
           type: String,
           default: "",
+          trim: true,
+          maxlength: 1000,
+        },
+        pass_criteria: {
+          type: String,
+          default: "",
+          trim: true,
+          maxlength: 500,
         },
         is_eliminatory: {
           type: Boolean,
           default: true,
+        },
+        active: {
+          type: Boolean,
+          default: true,
+        },
+        is_archived: {
+          type: Boolean,
+          default: false,
+        },
+        archived_at: {
+          type: Date,
+          default: null,
+        },
+        archived_by: {
+          type: mongoose.Schema.Types.ObjectId,
+          default: null,
+        },
+        requires_attendance: {
+          type: Boolean,
+          default: false,
         },
         interview_mode: {
           type: String,
@@ -145,11 +197,28 @@ const JobSchema = new mongoose.Schema(
         duration_minutes: {
           type: Number,
           default: 60,
+          min: 1,
+        },
+        scheduled_start_at: {
+          type: Date,
+          default: null,
+        },
+        scheduled_end_at: {
+          type: Date,
+          default: null,
         },
         status: {
           type: String,
-          enum: ["pending", "active", "completed", "cancelled"],
+          enum: ["draft", "pending", "active", "completed", "cancelled", "archived"],
           default: "pending",
+        },
+        updated_by: {
+          type: mongoose.Schema.Types.ObjectId,
+          default: null,
+        },
+        updated_at: {
+          type: Date,
+          default: null,
         },
       },
     ],

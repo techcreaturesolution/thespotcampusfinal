@@ -238,12 +238,20 @@ const ManageJob = () => {
                   )}
  
                   {(role === "TPO" || role === "College" || role === "Admin") && (
-                    <JobReviewActions
-                      job={job}
-                      role={role}
-                      onUpdated={fetchJobs}
-                      onOpenHistory={setHistoryJob}
-                    />
+                    <>
+                      <Link
+                        to={`/dashboard/jobs/${job._id}/eligibility`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors"
+                      >
+                        <FiUsers className="w-3.5 h-3.5" /> Eligibility
+                      </Link>
+                      <JobReviewActions
+                        job={job}
+                        role={role}
+                        onUpdated={fetchJobs}
+                        onOpenHistory={setHistoryJob}
+                      />
+                    </>
                   )}
                 </div>
               </div>

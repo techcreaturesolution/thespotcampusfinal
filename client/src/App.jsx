@@ -47,6 +47,18 @@ const StudentJobFinder = lazy(() => import("./student/pages/JobFinder"));
 const StudentOpeningList = lazy(() => import("./student/pages/OpeningList"));
 const StudentApplyList = lazy(() => import("./student/pages/ApplyList"));
 const StudentExamPaper = lazy(() => import("./student/pages/ExamPaper"));
+const StudentAptitudeTest = lazy(() => import("./student/pages/StudentAptitudeTest"));
+const StudentCodingTest = lazy(() => import("./student/pages/StudentCodingTest"));
+const StudentGdRound = lazy(() => import("./student/pages/StudentGdRound"));
+const StudentTechnicalInterview = lazy(() => import("./student/pages/StudentTechnicalInterview"));
+const EvaluatorDashboard = lazy(() => import("./tpo/pages/EvaluatorDashboard"));
+const InterviewCalendarPage = lazy(() => import("./tpo/pages/InterviewCalendarPage"));
+const StudentFeedbackView = lazy(() => import("./student/pages/StudentFeedbackView"));
+const PanelScoreComparisonPage = lazy(() => import("./tpo/pages/PanelScoreComparisonPage"));
+const StageDecisionsPage = lazy(() => import("./tpo/pages/StageDecisionsPage"));
+const StageAdvancementPage = lazy(() => import("./tpo/pages/StageAdvancementPage"));
+const ApplicationTimelinePage = lazy(() => import("./tpo/pages/ApplicationTimelinePage"));
+const JobEligibilityOperationsPage = lazy(() => import("./common/components/JobEligibilityOperationsPage"));
 const StudentExamResult = lazy(() => import("./student/pages/ExamResult"));
 const StudentInterviews = lazy(() => import("./student/pages/StudentInterviews"));
 const Plans = lazy(() => import("./student/pages/Plans"));
@@ -195,6 +207,20 @@ const router = createBrowserRouter([
       { path: "student/placement-drives", element: <RoleGuard allowedRoles={["Student"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "student/apply-list", element: <StudentApplyList /> },
       { path: "student/exam-paper/:id", element: <StudentExamPaper /> },
+      { path: "student/aptitude/:examId", element: <StudentAptitudeTest /> },
+      { path: "student/mcq/:examId", element: <StudentAptitudeTest /> },
+      { path: "student/coding/:examId", element: <StudentCodingTest /> },
+      { path: "student/gd/:examId", element: <StudentGdRound /> },
+      { path: "student/technical-interview/:examId", element: <StudentTechnicalInterview /> },
+      { path: "student/hr-interview/:examId", element: <StudentTechnicalInterview /> },
+      { path: "student/feedback/:sessionId", element: <StudentFeedbackView /> },
+      { path: "interviews/:sessionId/scores", element: <PanelScoreComparisonPage /> },
+      { path: "stages/:stageId/decisions", element: <StageDecisionsPage /> },
+      { path: "stages/:stageId/advancement", element: <StageAdvancementPage /> },
+      { path: "applications/:applicationId/timeline", element: <ApplicationTimelinePage /> },
+      { path: "jobs/:id/eligibility", element: <RoleGuard allowedRoles={["TPO", "College", "Admin", "Company", "Recruiter"]}><JobEligibilityOperationsPage /></RoleGuard> },
+      { path: "evaluator/assignments", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter", "Evaluator", "Faculty"]}><EvaluatorDashboard /></RoleGuard> },
+      { path: "interviews/calendar/:examId", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><InterviewCalendarPage /></RoleGuard> },
       { path: "student/exam-result/:id", element: <StudentExamResult /> },
       { path: "student/my-interviews", element: <StudentInterviews /> },
       { path: "student/profile", element: <Profile /> },

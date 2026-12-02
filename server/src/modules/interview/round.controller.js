@@ -4,52 +4,107 @@ import tbl_candidate_round from "./round.model.js";
 import tbl_interview from "./interview.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
+import {
+  addJobRound,
+  archiveOrDeleteJobRound,
+  authorizeJobRoundActor,
+  configureJobRounds,
+  getJobRoundsConfig,
+  reorderJobRounds,
+  updateJobRound,
+} from "./round.service.js";
 
-// Add rounds to a job
+function buildRoundActor(req) {
+  return {
+    userId: req.user?.userId || req.user?.id || null,
+    role: req.user?.role || null,
+    instituteId: req.user?.instituteId || req.user?.collegeId || req.user?.college_id || null,
+    companyId: req.user?.companyId || req.user?.company_id || null,
+  };
+}
+
+function handleRoundError(res, error) {
+  const status = error?.statusCode || StatusCodes.INTERNAL_SERVER_ERROR;
+  return res.status(status).json({ error: error?.message || "Round operation failed", msg: error?.message });
+}
+
+// Add / replace rounds configuration for a job
 export const addRoundsToJob = async (req, res) => {
   try {
     const { id } = req.params;
-    const { rounds } = req.body;
-
-    const job = await tbl_jobpost.findById(id);
-    if (!job) throw new NotFoundError(`No job with id: ${id}`);
-
-    const formattedRounds = rounds.map((r, index) => ({
-      round_number: index + 1,
-      round_type: r.round_type,
-      round_name: r.round_name,
-      round_description: r.round_description || "",
-      is_eliminatory: r.is_eliminatory !== false,
-      interview_mode: r.interview_mode || "none",
-      duration_minutes: r.duration_minutes || 60,
-      status: "pending",
-    }));
-
-    job.has_multiple_rounds = true;
-    job.rounds = formattedRounds;
-    await job.save();
-
-    // Update existing applications with round info
-    await tbl_application.updateMany(
-      { job_id: id },
-      { total_rounds: formattedRounds.length, round_status: "not_started" }
-    );
-
-    res.status(StatusCodes.OK).json({ msg: "Rounds configured", job });
+    const { rounds, expected_version } = req.body || {};
+    const result = await configureJobRounds(id, { rounds, expected_version }, buildRoundActor(req));
+    res.status(StatusCodes.OK).json({
+      msg: "Rounds configured",
+      job: result.job,
+      rounds: result.rounds,
+      rounds_version: result.rounds_version,
+      total_active_rounds: result.total_active_rounds,
+    });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    handleRoundError(res, error);
   }
 };
 
-// Get rounds for a job
+// Get rounds configuration for a job (or linked placement drive stages)
 export const getJobRounds = async (req, res) => {
   try {
     const { id } = req.params;
-    const job = await tbl_jobpost.findById(id).select("rounds has_multiple_rounds job_title");
-    if (!job) throw new NotFoundError(`No job with id: ${id}`);
-    res.status(StatusCodes.OK).json({ rounds: job.rounds, job_title: job.job_title });
+    const includeArchived = req.query?.includeArchived === "true";
+    const result = await getJobRoundsConfig(id, buildRoundActor(req), { includeArchived });
+    res.status(StatusCodes.OK).json(result);
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    handleRoundError(res, error);
+  }
+};
+
+// Add a single round to a job
+export const addJobRoundHandler = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await addJobRound(id, req.body || {}, buildRoundActor(req));
+    res.status(StatusCodes.CREATED).json({ msg: "Round added", ...result });
+  } catch (error) {
+    handleRoundError(res, error);
+  }
+};
+
+// Update a single round's metadata/configuration
+export const updateJobRoundHandler = async (req, res) => {
+  try {
+    const { jobId, roundId } = req.params;
+    const result = await updateJobRound(jobId, roundId, req.body || {}, buildRoundActor(req));
+    res.status(StatusCodes.OK).json({ msg: "Round updated", ...result });
+  } catch (error) {
+    handleRoundError(res, error);
+  }
+};
+
+// Reorder non-archived rounds deterministically
+export const reorderJobRoundsHandler = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const { ordered_round_ids, expected_version } = req.body || {};
+    const result = await reorderJobRounds(jobId, ordered_round_ids, expected_version, buildRoundActor(req));
+    res.status(StatusCodes.OK).json({ msg: "Rounds reordered", ...result });
+  } catch (error) {
+    handleRoundError(res, error);
+  }
+};
+
+// Soft-archive or safely delete a round
+export const archiveOrDeleteJobRoundHandler = async (req, res) => {
+  try {
+    const { jobId, roundId } = req.params;
+    const action = req.query?.action || req.body?.action || "archive";
+    const expected_version = req.body?.expected_version;
+    const result = await archiveOrDeleteJobRound(jobId, roundId, { action, expected_version }, buildRoundActor(req));
+    res.status(StatusCodes.OK).json({
+      msg: result.deleted ? "Round deleted" : "Round archived",
+      ...result,
+    });
+  } catch (error) {
+    handleRoundError(res, error);
   }
 };
 
@@ -57,20 +112,11 @@ export const getJobRounds = async (req, res) => {
 export const updateRoundStatus = async (req, res) => {
   try {
     const { jobId, roundId } = req.params;
-    const { status } = req.body;
-
-    const job = await tbl_jobpost.findById(jobId);
-    if (!job) throw new NotFoundError(`No job with id: ${jobId}`);
-
-    const round = job.rounds.id(roundId);
-    if (!round) throw new NotFoundError(`No round with id: ${roundId}`);
-
-    round.status = status;
-    await job.save();
-
-    res.status(StatusCodes.OK).json({ msg: "Round status updated", round });
+    const { status, active, expected_version } = req.body || {};
+    const result = await updateJobRound(jobId, roundId, { status, active, expected_version }, buildRoundActor(req));
+    res.status(StatusCodes.OK).json({ msg: "Round status updated", round: result.round, rounds_version: result.rounds_version });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    handleRoundError(res, error);
   }
 };
 
@@ -238,6 +284,7 @@ export const initializeFirstRound = async (req, res) => {
     const { jobId } = req.params;
     const job = await tbl_jobpost.findById(jobId);
     if (!job) throw new NotFoundError(`No job with id: ${jobId}`);
+    authorizeJobRoundActor(job, buildRoundActor(req), { write: false });
     if (!job.rounds || job.rounds.length === 0) {
       return res.status(StatusCodes.BAD_REQUEST).json({ msg: "No rounds configured for this job" });
     }
@@ -294,6 +341,7 @@ export const getRoundProgress = async (req, res) => {
     const { jobId } = req.params;
     const job = await tbl_jobpost.findById(jobId);
     if (!job) throw new NotFoundError(`No job with id: ${jobId}`);
+    authorizeJobRoundActor(job, buildRoundActor(req), { write: false });
 
     let updatedRounds = false;
 
@@ -341,6 +389,7 @@ export const getRoundProgress = async (req, res) => {
     const progress = [];
 
     for (const round of job.rounds) {
+      if (round.is_archived) continue;
       const stats = await tbl_candidate_round.aggregate([
         { $match: { job_id: job._id, round_number: round.round_number } },
         {
@@ -384,9 +433,17 @@ export const getRoundProgress = async (req, res) => {
       }
 
       progress.push({
+        _id: round._id,
         round_number: round.round_number,
+        round_key: round.round_key,
         round_name: round.round_name,
         round_type: round.round_type,
+        round_description: round.round_description || "",
+        pass_criteria: round.pass_criteria || "",
+        is_eliminatory: round.is_eliminatory !== false,
+        active: round.active !== false,
+        requires_attendance: Boolean(round.requires_attendance),
+        interview_mode: round.interview_mode || "none",
         duration_minutes: round.duration_minutes,
         status: dynamicStatus,
         candidates: {
@@ -412,33 +469,34 @@ export const getRoundProgress = async (req, res) => {
     res.status(StatusCodes.OK).json({
       progress,
       job_title: job.job_title,
+      rounds_version: job.rounds_version || 1,
       uninitialized_count: uninitializedCount
     });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    handleRoundError(res, error);
   }
 };
 
-// Get student's round status for a job
+// Get student's round status for a job (student-safe filtered view)
 export const getStudentRoundStatus = async (req, res) => {
   try {
     const { jobId } = req.params;
     const studentId = req.user.userId;
-
-    const job = await tbl_jobpost.findById(jobId).select("rounds job_title has_multiple_rounds");
+    const config = await getJobRoundsConfig(jobId, buildRoundActor(req));
     const rounds = await tbl_candidate_round
       .find({ job_id: jobId, student_id: studentId })
       .sort("round_number");
     const application = await tbl_application.findOne({ job_id: jobId, student_id: studentId });
 
     res.status(StatusCodes.OK).json({
-      job_title: job?.job_title,
-      total_rounds: job?.rounds?.length || 0,
-      rounds_config: job?.rounds || [],
+      job_title: config.job_title,
+      total_rounds: config.total_active_rounds,
+      rounds_config: config.rounds,
+      source: config.source,
       my_rounds: rounds,
       application,
     });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    handleRoundError(res, error);
   }
 };

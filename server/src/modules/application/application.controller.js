@@ -37,6 +37,7 @@ import {
   bulkUpdateApplicationStatus,
   listInstitutionApplications,
   getInstitutionApplicationDetail,
+  getAuthorizedJobApplications,
 } from "./application.service.js";
 import ApplicationStatusHistory from "./applicationStatusHistory.model.js";
 import { evaluateJobApplicationEligibility } from "../eligibility/eligibilityRule.service.js";
@@ -58,36 +59,12 @@ const DRIVE_APPLICABLE_REG_STATUSES = new Set([
 
 export const getAllApplications = async (req, res) => {
   try {
-    const applications = await tbl_application
-      .find({ job_id: req.params.id })
-      .populate({
-        path: "student_id",
-        populate: [
-          { path: "college_id", select: "college_name" },
-          { path: "university_id", select: "university_name" },
-          { path: "degree_id", select: "degree_name" },
-          { path: "branch_id", select: "branch_name" },
-        ]
-      })
-      .sort("-createdAt");
-
-    let filteredApplications = applications;
-    if (req.user && req.user.role === "TPO") {
-      const tpo = await tbl_tpo.findById(req.user.userId);
-      if (tpo && tpo.tpo_degree_id) {
-        filteredApplications = applications.filter((app) => {
-          return (
-            app.student_id &&
-            app.student_id.degree_id &&
-            app.student_id.degree_id.toString() === tpo.tpo_degree_id.toString()
-          );
-        });
-      }
-    }
-
-    res.status(StatusCodes.OK).json({ applications: filteredApplications });
+    const applications = await getAuthorizedJobApplications(req.params.id, req.user);
+    res.status(StatusCodes.OK).json({ applications });
   } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+    res
+      .status(error?.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)
+      .json({ error: error.message });
   }
 };
 
@@ -709,30 +686,15 @@ export const bulkUpdateApplicationStatusHandler = async (req, res) => {
 };
 
 export const deleteApplication = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const application = await tbl_application.findById(id);
-    if (!application) throw new NotFoundError(`No application with id: ${id}`);
-
-    const user = req.user;
-    if (!user) {
-      return res.status(StatusCodes.UNAUTHORIZED).json({ error: "Authentication required" });
-    }
-
-    // Only the student applicant or an Admin can delete an application
-    if (user.role === "Student") {
-      if (application.student_id.toString() !== user.userId) {
-        return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cannot delete another student's application" });
-      }
-    } else if (user.role !== "Admin") {
-      return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: only applicant student or administrator can delete this application" });
-    }
-
-    const removedApplication = await tbl_application.findByIdAndDelete(id);
-    res.status(StatusCodes.OK).json({ msg: "Application deleted", application: removedApplication });
-  } catch (error) {
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+  if (!req.user || !req.user.userId) {
+    return res.status(StatusCodes.UNAUTHORIZED).json({ error: "Authentication required" });
   }
+
+  return res.status(StatusCodes.METHOD_NOT_ALLOWED).json({
+    error:
+      "Physical application deletion is disabled to preserve status history, withdrawal metadata, resume snapshots, and audit trails. Use POST /api/application/:id/withdraw instead.",
+    code: "PHYSICAL_DELETE_DISABLED",
+  });
 };
 
 export const getStudentApplications = async (req, res) => {

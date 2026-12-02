@@ -5,9 +5,17 @@ import {
   FiUsers, FiCheck, FiX, FiPlay, FiVideo, FiCalendar,
   FiChevronRight, FiArrowLeft, FiClock, FiUserCheck,
   FiFileText, FiCpu, FiAward, FiEdit, FiSliders, FiHelpCircle,
-  FiSearch, FiLayers, FiGrid, FiList, FiFilter, FiCheckCircle
+  FiSearch, FiLayers, FiGrid, FiList, FiFilter, FiCheckCircle,
+  FiPlus, FiArrowUp, FiArrowDown, FiArchive
 } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import {
+  ROUND_TYPE_OPTIONS,
+  INTERVIEW_MODE_OPTIONS,
+  ROUND_TYPE_LABELS as SHARED_ROUND_TYPE_LABELS,
+  validateRoundDraft,
+  moveRoundInList,
+} from "../../utils/roundConfig";
 
 const STATUS_COLORS = {
   pending: "bg-slate-50 text-slate-500 border-slate-150",
@@ -27,6 +35,7 @@ const CANDIDATE_COLORS = {
 };
 
 const ROUND_TYPE_LABELS = {
+  ...SHARED_ROUND_TYPE_LABELS,
   mcq: "MCQ Exam", technical_interview: "Technical Interview",
   hr_interview: "HR Interview", coding_test: "Coding Test",
   group_discussion: "Group Discussion", aptitude_test: "Aptitude Test",
@@ -66,6 +75,23 @@ const RoundManagement = () => {
   const [statusFilter, setStatusFilter] = useState("all"); // all, pending, passed, failed
   const [layoutMode, setLayoutMode] = useState("list"); // list, grid
 
+  // S7-01 Round configuration state
+  const [roundsVersion, setRoundsVersion] = useState(1);
+  const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [editingRound, setEditingRound] = useState(null);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [roundDraft, setRoundDraft] = useState({
+    round_name: "",
+    round_type: "technical_interview",
+    round_description: "",
+    pass_criteria: "",
+    interview_mode: "video_conference",
+    duration_minutes: 60,
+    is_eliminatory: true,
+    requires_attendance: false,
+    active: true,
+  });
+
   useEffect(() => {
     fetchProgress();
   }, [jobId]);
@@ -75,6 +101,7 @@ const RoundManagement = () => {
       const { data } = await customFetch.get(`/rounds/job/${jobId}/progress`);
       setProgress(data.progress || []);
       setJobTitle(data.job_title);
+      setRoundsVersion(data.rounds_version || 1);
       setUninitializedCount(data.uninitialized_count || 0);
       // Auto-select the first or active round on initial load
       if (data.progress && data.progress.length > 0 && !activeRound) {
@@ -227,6 +254,108 @@ const RoundManagement = () => {
     return visiblePending.every(c => selectedCandidates.includes(c.student_id?._id || c.student_id));
   };
 
+  const resetRoundDraft = () => {
+    setEditingRound(null);
+    setRoundDraft({
+      round_name: "",
+      round_type: "technical_interview",
+      round_description: "",
+      pass_criteria: "",
+      interview_mode: "video_conference",
+      duration_minutes: 60,
+      is_eliminatory: true,
+      requires_attendance: false,
+      active: true,
+    });
+  };
+
+  const handleSaveRoundConfig = async (e) => {
+    e.preventDefault();
+    const validation = validateRoundDraft(roundDraft);
+    if (!validation.valid) {
+      toast.error(validation.error);
+      return;
+    }
+    setSavingConfig(true);
+    try {
+      if (editingRound?._id) {
+        await customFetch.patch(`/rounds/job/${jobId}/round/${editingRound._id}`, {
+          ...validation.data,
+          expected_version: roundsVersion,
+        });
+        toast.success("Round configuration updated");
+      } else {
+        await customFetch.post(`/rounds/job/${jobId}/rounds/add`, {
+          ...validation.data,
+          expected_version: roundsVersion,
+        });
+        toast.success("Recruitment round added");
+      }
+      resetRoundDraft();
+      await fetchProgress();
+    } catch (error) {
+      toast.error(error.response?.data?.msg || error.response?.data?.error || "Failed to save round");
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleMoveRound = async (index, direction) => {
+    const nextOrder = moveRoundInList(progress, index, direction);
+    if (nextOrder === progress) return;
+    const orderedIds = nextOrder.map((r) => r._id).filter(Boolean);
+    if (orderedIds.length !== progress.length) {
+      toast.error("Cannot reorder rounds without round identifiers");
+      return;
+    }
+    setSavingConfig(true);
+    try {
+      await customFetch.patch(`/rounds/job/${jobId}/rounds/reorder`, {
+        ordered_round_ids: orderedIds,
+        expected_version: roundsVersion,
+      });
+      toast.success("Rounds reordered");
+      await fetchProgress();
+    } catch (error) {
+      toast.error(error.response?.data?.msg || error.response?.data?.error || "Failed to reorder rounds");
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleToggleRoundActive = async (round) => {
+    if (!round?._id) return;
+    setSavingConfig(true);
+    try {
+      await customFetch.patch(`/rounds/job/${jobId}/round/${round._id}`, {
+        active: round.active === false,
+        expected_version: roundsVersion,
+      });
+      toast.success(round.active === false ? "Round activated" : "Round deactivated");
+      await fetchProgress();
+    } catch (error) {
+      toast.error(error.response?.data?.msg || error.response?.data?.error || "Failed to update round status");
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleArchiveRound = async (round) => {
+    if (!round?._id) return;
+    setSavingConfig(true);
+    try {
+      await customFetch.delete(`/rounds/job/${jobId}/round/${round._id}?action=archive`, {
+        data: { expected_version: roundsVersion },
+      });
+      toast.success("Round archived safely");
+      await fetchProgress();
+    } catch (error) {
+      toast.error(error.response?.data?.msg || error.response?.data?.error || "Failed to archive round");
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
   const handleHeaderCheckboxChange = (e) => {
     if (e.target.checked) {
       selectAll();
@@ -262,6 +391,13 @@ const RoundManagement = () => {
             <h2 className="text-lg font-bold text-slate-800">Recruitment Pipeline</h2>
             <p className="text-xs text-slate-400 font-semibold mt-0.5">Click on any round to review and manage candidates in that step.</p>
           </div>
+          <button
+            type="button"
+            onClick={() => { resetRoundDraft(); setConfigModalOpen(true); }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-[#3730a3] text-xs font-bold border border-indigo-200 transition"
+          >
+            <FiSliders className="w-3.5 h-3.5" /> Configure Rounds
+          </button>
         </div>
 
         <div className="flex items-center gap-3 overflow-x-auto pb-4 scrollbar-thin">
@@ -792,6 +928,238 @@ const RoundManagement = () => {
                 <FiCheckCircle className="w-3.5 h-3.5 fill-white" /> Submit Evaluation
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* S7-01 Configure Rounds Modal */}
+      {configModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-800">Configure Recruitment Rounds</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Add, edit, reorder, activate, or archive rounds (v{roundsVersion}).</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfigModalOpen(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <FiX className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Existing Rounds List */}
+            <div className="space-y-2 mb-6">
+              {progress.map((round, idx) => (
+                <div
+                  key={round._id || round.round_number}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/60"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
+                        #{round.round_number}
+                      </span>
+                      <span className="font-bold text-sm text-slate-800 truncate">{round.round_name}</span>
+                      <span className="text-[11px] text-slate-500 font-semibold">
+                        ({ROUND_TYPE_LABELS[round.round_type] || round.round_type})
+                      </span>
+                      {round.active === false && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          Inactive
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {round.duration_minutes || 60} min · {round.interview_mode || "none"} · {round.is_eliminatory !== false ? "Eliminatory" : "Non-eliminatory"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={savingConfig || idx === 0}
+                      onClick={() => handleMoveRound(idx, "up")}
+                      title="Move Up"
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                    >
+                      <FiArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingConfig || idx === progress.length - 1}
+                      onClick={() => handleMoveRound(idx, "down")}
+                      title="Move Down"
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                    >
+                      <FiArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingConfig}
+                      onClick={() => {
+                        setEditingRound(round);
+                        setRoundDraft({
+                          round_name: round.round_name || "",
+                          round_type: round.round_type || "custom",
+                          round_description: round.round_description || "",
+                          pass_criteria: round.pass_criteria || "",
+                          interview_mode: round.interview_mode || "none",
+                          duration_minutes: round.duration_minutes || 60,
+                          is_eliminatory: round.is_eliminatory !== false,
+                          requires_attendance: Boolean(round.requires_attendance),
+                          active: round.active !== false,
+                        });
+                      }}
+                      title="Edit Round"
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <FiEdit className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingConfig}
+                      onClick={() => handleToggleRoundActive(round)}
+                      className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                    >
+                      {round.active === false ? "Activate" : "Deactivate"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingConfig}
+                      onClick={() => handleArchiveRound(round)}
+                      title="Archive Round"
+                      className="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50"
+                    >
+                      <FiArchive className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Add / Edit Form */}
+            <form onSubmit={handleSaveRoundConfig} className="border-t border-slate-100 pt-5 space-y-4">
+              <h4 className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                <FiPlus className="w-4 h-4 text-[#3730a3]" />
+                {editingRound ? `Edit Round #${editingRound.round_number}` : "Add New Round"}
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Round Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={roundDraft.round_name}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, round_name: e.target.value }))}
+                    placeholder="e.g., Technical Round 1"
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#3730a3]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Round Type</label>
+                  <select
+                    value={roundDraft.round_type}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, round_type: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#3730a3]"
+                  >
+                    {ROUND_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Interview Mode</label>
+                  <select
+                    value={roundDraft.interview_mode}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, interview_mode: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#3730a3]"
+                  >
+                    {INTERVIEW_MODE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Duration (minutes)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="1440"
+                    value={roundDraft.duration_minutes}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, duration_minutes: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#3730a3]"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Description</label>
+                  <input
+                    type="text"
+                    value={roundDraft.round_description}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, round_description: e.target.value }))}
+                    placeholder="Instructions or topics covered"
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#3730a3]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Pass Criteria</label>
+                  <input
+                    type="text"
+                    value={roundDraft.pass_criteria}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, pass_criteria: e.target.value }))}
+                    placeholder="e.g., >= 70% score"
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#3730a3]"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-700">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={roundDraft.is_eliminatory}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, is_eliminatory: e.target.checked }))}
+                  />
+                  Eliminatory Round
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={roundDraft.requires_attendance}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, requires_attendance: e.target.checked }))}
+                  />
+                  Requires Attendance
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={roundDraft.active}
+                    onChange={(e) => setRoundDraft((p) => ({ ...p, active: e.target.checked }))}
+                  />
+                  Active
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                {editingRound && (
+                  <button
+                    type="button"
+                    onClick={resetRoundDraft}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={savingConfig}
+                  className="px-4 py-2 rounded-xl bg-[#3730a3] text-white text-xs font-bold hover:bg-indigo-800 disabled:opacity-50"
+                >
+                  {savingConfig ? "Saving..." : editingRound ? "Update Round" : "Add Round"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

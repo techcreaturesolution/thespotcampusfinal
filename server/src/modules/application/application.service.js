@@ -3,6 +3,7 @@ import tbl_application from "./application.model.js";
 import ApplicationStatusHistory from "./applicationStatusHistory.model.js";
 import tbl_student from "../student/student.model.js";
 import tbl_tpo from "../tpo/tpo.model.js";
+import tbl_jobpost from "../job/job.model.js";
 import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
 import { recordAuditLog } from "../audit/audit.service.js";
 import {
@@ -20,6 +21,7 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
+  UnauthenticatedError,
   UnauthorizedError,
 } from "../../errors/customErrors.js";
 
@@ -1440,4 +1442,88 @@ export async function getInstitutionApplicationDetail(applicationId, user) {
     success: true,
     application: sanitizeInstitutionApplicationRow(app),
   };
+}
+
+/**
+ * Step 6 Remediation: Strictly authorized, query-scoped job application lookup for legacy GET /api/application/:id.
+ */
+export async function getAuthorizedJobApplications(jobId, actor) {
+  if (!actor || !actor.userId) {
+    throw new UnauthenticatedError("Authentication required");
+  }
+  if (!jobId || !mongoose.Types.ObjectId.isValid(jobId)) {
+    throw new BadRequestError("Invalid job ID");
+  }
+
+  const job = await tbl_jobpost.findById(jobId);
+  if (!job) {
+    throw new NotFoundError("Opportunity not found");
+  }
+
+  const filter = { job_id: job._id };
+  let tpoDegreeId = null;
+
+  if (actor.role === "Student") {
+    filter.student_id = actor.userId;
+  } else if (actor.role === "Company" || actor.role === "Recruiter") {
+    const ctx = await resolveCompanyRecruitmentActor(actor, {
+      requiredPermission: RECRUITER_PERMISSIONS.VIEW_CANDIDATES,
+      mode: "read",
+    });
+    const jobCompanyId = job.job_company_id ? String(job.job_company_id) : null;
+    if (!jobCompanyId || jobCompanyId !== String(ctx.effectiveCompanyId)) {
+      throw new UnauthorizedError("Access denied: opportunity does not belong to your company");
+    }
+  } else if (actor.role === "College") {
+    const collegeInstId = actor.instituteId || actor.collegeId || actor.college_id || actor.userId;
+    if (!collegeInstId) {
+      throw new UnauthorizedError("College institute scope is not configured");
+    }
+    if (job.institute_id && String(job.institute_id) !== String(collegeInstId)) {
+      throw new UnauthorizedError("Access denied: cross-institute opportunity access blocked");
+    }
+    filter.institute_id = collegeInstId;
+  } else if (actor.role === "TPO") {
+    const tpo = await tbl_tpo.findById(actor.userId);
+    const tpoInstId = tpo ? resolveCanonicalTpoInstituteId(tpo) : null;
+    if (!tpo || !tpoInstId) {
+      throw new UnauthorizedError("TPO institute scope is not configured");
+    }
+    if (job.institute_id && String(job.institute_id) !== String(tpoInstId)) {
+      throw new UnauthorizedError("Access denied: cross-institute opportunity access blocked");
+    }
+    filter.institute_id = tpoInstId;
+    tpoDegreeId = tpo.tpo_degree_id || null;
+  } else if (actor.role !== "Admin") {
+    throw new UnauthorizedError("Access denied: unauthorized role");
+  }
+
+  const q = tbl_application.find(filter);
+  const applications =
+    typeof q?.populate === "function"
+      ? await q
+          .populate({
+            path: "student_id",
+            select: "-student_password",
+            populate: [
+              { path: "college_id", select: "college_name" },
+              { path: "university_id", select: "university_name" },
+              { path: "degree_id", select: "degree_name" },
+              { path: "branch_id", select: "branch_name" },
+            ],
+          })
+          .sort("-createdAt")
+      : await q;
+
+  let scoped = Array.isArray(applications) ? applications : [];
+  if (tpoDegreeId) {
+    scoped = scoped.filter(
+      (app) =>
+        app.student_id &&
+        app.student_id.degree_id &&
+        String(app.student_id.degree_id._id || app.student_id.degree_id) === String(tpoDegreeId),
+    );
+  }
+
+  return scoped;
 }
