@@ -7,6 +7,7 @@ import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
 import Hero from "../../common/components/Hero";
 import DashboardCard from "../../common/components/DashboardCard";
+import InstitutionalAnalyticsDashboard from "../components/InstitutionalAnalyticsDashboard";
 
 const statConfig = [
   { key: "totalStudents", label: "Students", icon: FiUsers, iconBg: "bg-blue-100 text-blue-650", path: "/dashboard/college/manage-student" },
@@ -74,6 +75,8 @@ const CollegeDashboard = ({ user }) => {
           ))}
         </div>
       )}
+
+      <InstitutionalAnalyticsDashboard />
 
       {/* Shortcuts and Tools grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

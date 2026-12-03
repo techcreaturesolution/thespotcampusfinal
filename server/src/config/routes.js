@@ -34,6 +34,12 @@ import InterviewScoringRouter from "../modules/interview/interviewScoring.route.
 import StageDecisionRouter from "../modules/interview/stageDecision.route.js";
 import CandidateAdvancementRouter from "../modules/interview/candidateAdvancement.route.js";
 import RoundHistoryRouter from "../modules/interview/roundHistory.route.js";
+import OfferRouter from "../modules/offer/offer.route.js";
+import DreamCompanyPolicyRouter from "../modules/offer/dreamCompanyPolicy.route.js";
+import PlacementRecordRouter from "../modules/offer/placementRecord.route.js";
+import OfferHistoryRouter from "../modules/offer/offerHistory.route.js";
+import StudentOfferRouter from "../modules/offer/studentOffer.route.js";
+import PlacementAnalyticsRouter from "../modules/analytics/placementAnalytics.route.js";
 import ContactRouter from "../modules/contact/contact.route.js";
 import PaymentRouter from "../modules/subscription/payment.route.js";
 import ExamPaymentRouter from "../modules/subscription/exampayment.route.js";
@@ -81,6 +87,13 @@ export const setupRoutes = (app) => {
   app.use("/api", authenticateUser, StageDecisionRouter);
   app.use("/api", authenticateUser, CandidateAdvancementRouter);
   app.use("/api", authenticateUser, RoundHistoryRouter);
+  app.use("/api/offers", authenticateUser, OfferRouter);
+  app.use("/api/dream-company-policy", authenticateUser, DreamCompanyPolicyRouter);
+  app.use("/api/placement-policy", authenticateUser, DreamCompanyPolicyRouter);
+  app.use("/api/placements", authenticateUser, PlacementRecordRouter);
+  app.use("/api/offer-history", authenticateUser, OfferHistoryRouter);
+  app.use("/api/student/offers", authenticateUser, StudentOfferRouter);
+  app.use("/api/analytics", authenticateUser, PlacementAnalyticsRouter);
   app.use("/api/rounds", authenticateUser, RoundRouter);
   app.use("/api/interviews", authenticateUser, InterviewRouter);
   app.get("/api/recruitment-subscription/plans/active", getActivePlans);

@@ -62,6 +62,16 @@ const JobEligibilityOperationsPage = lazy(() => import("./common/components/JobE
 const RoundExecutionHubPage = lazy(() => import("./tpo/pages/RoundExecutionHubPage"));
 const SessionEvaluationPage = lazy(() => import("./tpo/pages/SessionEvaluationPage"));
 const FeedbackDashboardPage = lazy(() => import("./tpo/pages/FeedbackDashboardPage"));
+const OffersManagementPage = lazy(() => import("./tpo/pages/OffersManagementPage"));
+const StudentOffersPage = lazy(() => import("./student/pages/StudentOffersPage"));
+const StudentOffersPortfolioPage = lazy(() => import("./student/pages/StudentOffersPortfolioPage"));
+const StudentJoiningPage = lazy(() => import("./student/pages/StudentJoiningPage"));
+const JoiningDashboardPage = lazy(() => import("./tpo/pages/JoiningDashboardPage"));
+const DreamCompanyPolicyPage = lazy(() => import("./tpo/pages/DreamCompanyPolicyPage"));
+const PlacementsDashboardPage = lazy(() => import("./tpo/pages/PlacementsDashboardPage"));
+const StudentPlacementPage = lazy(() => import("./student/pages/StudentPlacementPage"));
+const OfferHistoryPage = lazy(() => import("./pages/OfferHistoryPage"));
+const MultipleOffersManagementPage = lazy(() => import("./tpo/pages/MultipleOffersManagementPage"));
 const StudentExamResult = lazy(() => import("./student/pages/ExamResult"));
 const StudentInterviews = lazy(() => import("./student/pages/StudentInterviews"));
 const Plans = lazy(() => import("./student/pages/Plans"));
@@ -232,6 +242,17 @@ const router = createBrowserRouter([
       { path: "rounds/manage/:roundType/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage /></RoleGuard> },
       { path: "rounds/:examId/evaluators", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage defaultTab="evaluators" /></RoleGuard> },
       { path: "rounds/:examId/feedback", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><FeedbackDashboardPage /></RoleGuard> },
+      { path: "offers", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><OffersManagementPage /></RoleGuard> },
+      { path: "multiple-offers", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><MultipleOffersManagementPage /></RoleGuard> },
+      { path: "offers/:offerId/history", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><OfferHistoryPage /></RoleGuard> },
+      { path: "student/offers/:offerId/history", element: <RoleGuard allowedRoles={["Student"]}><OfferHistoryPage /></RoleGuard> },
+      { path: "joining-status", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><JoiningDashboardPage /></RoleGuard> },
+      { path: "dream-company-policy", element: <RoleGuard allowedRoles={["Admin", "TPO", "College"]}><DreamCompanyPolicyPage /></RoleGuard> },
+      { path: "placements", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><PlacementsDashboardPage /></RoleGuard> },
+      { path: "student/offers-portfolio", element: <RoleGuard allowedRoles={["Student"]}><StudentOffersPortfolioPage /></RoleGuard> },
+      { path: "student/joining", element: <RoleGuard allowedRoles={["Student"]}><StudentJoiningPage /></RoleGuard> },
+      { path: "student/placement", element: <RoleGuard allowedRoles={["Student"]}><StudentPlacementPage /></RoleGuard> },
+      { path: "student/offers/:offerId?", element: <RoleGuard allowedRoles={["Student"]}><StudentOffersPage /></RoleGuard> },
       { path: "evaluator/assignments", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter", "Evaluator", "Faculty"]}><EvaluatorDashboard /></RoleGuard> },
       { path: "interviews/calendar/:examId", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><InterviewCalendarPage /></RoleGuard> },
       { path: "student/exam-result/:id", element: <StudentExamResult /> },

@@ -14,6 +14,15 @@ import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
 import Hero from "../../common/components/Hero";
 import DashboardCard from "../../common/components/DashboardCard";
+import PlacementPercentageWidget from "../components/PlacementPercentageWidget";
+import DepartmentReportsWidget from "../components/DepartmentReportsWidget";
+import CompanyRecruitmentWidget from "../components/CompanyRecruitmentWidget";
+import PackageAnalyticsWidget from "../components/PackageAnalyticsWidget";
+import UniqueStudentsPlacedWidget from "../components/UniqueStudentsPlacedWidget";
+import EligibleVsPlacedWidget from "../components/EligibleVsPlacedWidget";
+import PlacementTrendWidget from "../components/PlacementTrendWidget";
+import ExportReportsBar from "../components/ExportReportsBar";
+import TpoAnalyticsCommandCenter from "../components/TpoAnalyticsCommandCenter";
 
 const statConfig = [
   { key: "totalStudents", label: "Candidates", icon: FiUsers, iconBg: "bg-blue-100 text-blue-600", path: "/dashboard/tpo/manage-student" },
@@ -88,6 +97,24 @@ const TpoDashboard = ({ user }) => {
           ))}
         </div>
       )}
+
+      <TpoAnalyticsCommandCenter />
+
+      <PlacementPercentageWidget />
+
+      <DepartmentReportsWidget />
+
+      <CompanyRecruitmentWidget />
+
+      <PackageAnalyticsWidget />
+
+      <UniqueStudentsPlacedWidget />
+
+      <EligibleVsPlacedWidget />
+
+      <PlacementTrendWidget />
+
+      <ExportReportsBar />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Quick Shortcuts */}
