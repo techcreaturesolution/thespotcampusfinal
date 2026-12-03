@@ -59,6 +59,9 @@ const StageDecisionsPage = lazy(() => import("./tpo/pages/StageDecisionsPage"));
 const StageAdvancementPage = lazy(() => import("./tpo/pages/StageAdvancementPage"));
 const ApplicationTimelinePage = lazy(() => import("./tpo/pages/ApplicationTimelinePage"));
 const JobEligibilityOperationsPage = lazy(() => import("./common/components/JobEligibilityOperationsPage"));
+const RoundExecutionHubPage = lazy(() => import("./tpo/pages/RoundExecutionHubPage"));
+const SessionEvaluationPage = lazy(() => import("./tpo/pages/SessionEvaluationPage"));
+const FeedbackDashboardPage = lazy(() => import("./tpo/pages/FeedbackDashboardPage"));
 const StudentExamResult = lazy(() => import("./student/pages/ExamResult"));
 const StudentInterviews = lazy(() => import("./student/pages/StudentInterviews"));
 const Plans = lazy(() => import("./student/pages/Plans"));
@@ -214,11 +217,21 @@ const router = createBrowserRouter([
       { path: "student/technical-interview/:examId", element: <StudentTechnicalInterview /> },
       { path: "student/hr-interview/:examId", element: <StudentTechnicalInterview /> },
       { path: "student/feedback/:sessionId", element: <StudentFeedbackView /> },
-      { path: "interviews/:sessionId/scores", element: <PanelScoreComparisonPage /> },
-      { path: "stages/:stageId/decisions", element: <StageDecisionsPage /> },
-      { path: "stages/:stageId/advancement", element: <StageAdvancementPage /> },
+      { path: "interviews/:sessionId/scores", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><PanelScoreComparisonPage /></RoleGuard> },
+      { path: "interviews/:sessionId/evaluate", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter", "Evaluator", "Faculty"]}><SessionEvaluationPage /></RoleGuard> },
+      { path: "stages/:stageId/decisions", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><StageDecisionsPage /></RoleGuard> },
+      { path: "stages/:stageId/advancement", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><StageAdvancementPage /></RoleGuard> },
       { path: "applications/:applicationId/timeline", element: <ApplicationTimelinePage /> },
       { path: "jobs/:id/eligibility", element: <RoleGuard allowedRoles={["TPO", "College", "Admin", "Company", "Recruiter"]}><JobEligibilityOperationsPage /></RoleGuard> },
+      { path: "rounds/aptitude/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="APTITUDE" /></RoleGuard> },
+      { path: "rounds/mcq/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="MCQ" /></RoleGuard> },
+      { path: "rounds/coding/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="CODING" /></RoleGuard> },
+      { path: "rounds/gd/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="GROUP_DISCUSSION" /></RoleGuard> },
+      { path: "rounds/technical-interview/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="TECHNICAL_INTERVIEW" /></RoleGuard> },
+      { path: "rounds/hr-interview/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="HR_INTERVIEW" /></RoleGuard> },
+      { path: "rounds/manage/:roundType/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage /></RoleGuard> },
+      { path: "rounds/:examId/evaluators", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage defaultTab="evaluators" /></RoleGuard> },
+      { path: "rounds/:examId/feedback", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><FeedbackDashboardPage /></RoleGuard> },
       { path: "evaluator/assignments", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter", "Evaluator", "Faculty"]}><EvaluatorDashboard /></RoleGuard> },
       { path: "interviews/calendar/:examId", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><InterviewCalendarPage /></RoleGuard> },
       { path: "student/exam-result/:id", element: <StudentExamResult /> },

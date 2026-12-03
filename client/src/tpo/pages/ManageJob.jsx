@@ -263,14 +263,16 @@ const ManageJob = () => {
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-thin">
                     {job.rounds.map((round, idx) => (
                       <React.Fragment key={round._id || idx}>
-                        <div className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border whitespace-nowrap shadow-xs ${
+                        <Link
+                          to={`/dashboard/rounds/manage/${round.round_type || "aptitude"}/${round.exam_id || ""}?jobId=${job._id}&stageId=${round._id || ""}`}
+                          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border whitespace-nowrap shadow-xs hover:opacity-90 ${
                           round.status === "completed" ? "bg-emerald-50 border-emerald-150 text-emerald-700" :
                           round.status === "active" ? "bg-blue-50 border-blue-150 text-blue-750" :
                           "bg-slate-50 border-slate-150 text-slate-500"
                         }`}>
                           {round.interview_mode === "video_conference" && <FiVideo className="w-3.5 h-3.5" />}
                           {round.round_name || ROUND_TYPE_LABELS[round.round_type]}
-                        </div>
+                        </Link>
                         {idx < job.rounds.length - 1 && (
                           <FiChevronRight className="w-4 h-4 text-slate-300 flex-shrink-0" />
                         )}

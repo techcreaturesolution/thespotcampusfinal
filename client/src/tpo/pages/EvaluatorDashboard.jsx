@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiCheck, FiX, FiClipboard } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
@@ -72,6 +73,14 @@ const EvaluatorDashboard = () => {
                   Scope: {a.assignment_scope} · Status: <span className="font-bold">{a.assignment_status}</span>
                 </p>
               </div>
+              {a.assignment_status === "ACCEPTED" && a.target_id && (
+                <Link
+                  to={`/dashboard/interviews/${a.target_id}/evaluate?examId=${a.exam_id?._id || a.exam_id || ""}`}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold"
+                >
+                  Evaluate Session
+                </Link>
+              )}
               {a.assignment_status === "ASSIGNED" && (
                 <div className="flex gap-2">
                   <button
