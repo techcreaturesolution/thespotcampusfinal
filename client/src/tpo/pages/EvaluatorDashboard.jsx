@@ -6,6 +6,8 @@ import customFetch from "../../utils/customFetch";
 
 const EvaluatorDashboard = () => {
   const [assignments, setAssignments] = useState([]);
+  const [mockAssignments, setMockAssignments] = useState([]);
+  const [assignmentQueue, setAssignmentQueue] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
 
@@ -13,8 +15,20 @@ const EvaluatorDashboard = () => {
     setLoading(true);
     try {
       const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
-      const { data } = await customFetch.get(`/evaluator-assignments/my-assignments${qs}`);
-      setAssignments(data.assignments || []);
+      const [evalRes, mockRes, assignRes] = await Promise.allSettled([
+        customFetch.get(`/evaluator-assignments/my-assignments${qs}`),
+        customFetch.get("/mock-campaigns/evaluator/assignments"),
+        customFetch.get("/assignments/evaluator/queue"),
+      ]);
+      if (evalRes.status === "fulfilled") {
+        setAssignments(evalRes.value.data.assignments || []);
+      }
+      if (mockRes.status === "fulfilled") {
+        setMockAssignments(mockRes.value.data.assignments || []);
+      }
+      if (assignRes.status === "fulfilled") {
+        setAssignmentQueue(assignRes.value.data.assignments || []);
+      }
     } catch (error) {
       toast.error(error.response?.data?.msg || "Failed to load evaluator assignments");
     } finally {
@@ -24,6 +38,7 @@ const EvaluatorDashboard = () => {
 
   useEffect(() => {
     loadAssignments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
   const handleRespond = async (id, action) => {
@@ -99,6 +114,42 @@ const EvaluatorDashboard = () => {
                   </button>
                 </div>
               )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {mockAssignments.length > 0 && (
+        <div className="pt-4 border-t border-slate-200 space-y-2">
+          <h2 className="text-sm font-bold text-slate-800">Assigned Mock Campaign Interviews</h2>
+          {mockAssignments.map((ma) => (
+            <div
+              key={ma._id}
+              className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between text-xs"
+            >
+              <div>
+                <p className="font-bold text-slate-800">
+                  Campaign #{String(ma.campaign_id).slice(-6)} · Mode: {ma.interview_mode}
+                </p>
+                <p className="text-slate-500">Status: {ma.status}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {assignmentQueue.length > 0 && (
+        <div className="pt-4 border-t border-slate-200 space-y-2">
+          <h2 className="text-sm font-bold text-slate-800">Assigned Student Assignments to Evaluate</h2>
+          {assignmentQueue.map((aq) => (
+            <div
+              key={aq._id}
+              className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between text-xs"
+            >
+              <div>
+                <p className="font-bold text-slate-800">{aq.title} ({aq.assignment_code})</p>
+                <p className="text-slate-500">Type: {aq.assignment_type} · Marks: {aq.total_marks}</p>
+              </div>
             </div>
           ))}
         </div>

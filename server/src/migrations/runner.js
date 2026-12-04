@@ -11,19 +11,33 @@ dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LOCK_ID = "__MIGRATION_LOCK__";
 
-export async function loadMigrations() {
+const MIGRATION_FILE_PATTERN = /^(?:\d{3}|\d{8}_\d{3})_.*\.js$/;
+
+export async function loadMigrations(migrationsDir = __dirname) {
   const files = fs
-    .readdirSync(__dirname)
-    .filter((f) => /^\d{3}_.*\.js$/.test(f))
-    .sort();
+    .readdirSync(migrationsDir)
+    .filter((f) => MIGRATION_FILE_PATTERN.test(f))
+    .sort((a, b) => {
+      const aDate = /^\d{8}_/.test(a);
+      const bDate = /^\d{8}_/.test(b);
+      if (aDate !== bDate) return aDate ? 1 : -1;
+      return a.localeCompare(b);
+    });
 
   const migrations = [];
+  const seenIds = new Set();
   for (const file of files) {
-    const fullPath = path.join(__dirname, file);
+    const fullPath = path.join(migrationsDir, file);
     const content = fs.readFileSync(fullPath, "utf8");
     const checksum = crypto.createHash("sha256").update(content).digest("hex").slice(0, 16);
     const mod = await import(pathToFileURL(fullPath).href);
-    migrations.push({ file, checksum, ...mod });
+    const id = mod.id || file.replace(/\.js$/, "");
+    if (seenIds.has(id)) {
+      throw new Error(`Duplicate migration ID detected: ${id}`);
+    }
+    seenIds.add(id);
+    const name = mod.name || mod.description || id;
+    migrations.push({ file, checksum, ...mod, id, name });
   }
   return migrations;
 }

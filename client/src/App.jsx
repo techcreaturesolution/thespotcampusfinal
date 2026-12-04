@@ -86,6 +86,15 @@ const StudentDocuments = lazy(() => import("./student/pages/DocumentsPage"));
 const PreparationDashboard = lazy(() => import("./student/pages/preparation/PreparationDashboard"));
 const PreviousYearPapers = lazy(() => import("./student/pages/preparation/PreviousYearPapers"));
 const MockTests = lazy(() => import("./student/pages/preparation/MockTests"));
+const StudentTestSeries = lazy(() => import("./student/pages/preparation/StudentTestSeries"));
+const StudentScheduledTests = lazy(() => import("./student/pages/preparation/StudentScheduledTests"));
+const StudentCompanyMocks = lazy(() => import("./student/pages/preparation/StudentCompanyMocks"));
+const StudentMockCampaigns = lazy(() => import("./student/pages/preparation/StudentMockCampaigns"));
+const StudentSectionPerformance = lazy(() => import("./student/pages/preparation/StudentSectionPerformance"));
+const StudentAssignments = lazy(() => import("./student/pages/preparation/StudentAssignments"));
+const StudentPracticeDashboard = lazy(() => import("./student/pages/preparation/StudentPracticeDashboard"));
+const StudentImprovementReports = lazy(() => import("./student/pages/preparation/StudentImprovementReports"));
+const StudentPracticeHistory = lazy(() => import("./student/pages/preparation/StudentPracticeHistory"));
 const TakeTest = lazy(() => import("./student/pages/preparation/TakeTest"));
 const TestResult = lazy(() => import("./student/pages/preparation/TestResult"));
 const SubjectPractice = lazy(() => import("./student/pages/preparation/SubjectPractice"));
@@ -270,6 +279,15 @@ const router = createBrowserRouter([
       { path: "student/preparation", element: <PreparationDashboard /> },
       { path: "student/preparation/previous-papers", element: <PreviousYearPapers /> },
       { path: "student/preparation/mock-tests", element: <MockTests /> },
+      { path: "student/preparation/test-series", element: <StudentTestSeries /> },
+      { path: "student/preparation/scheduled-tests", element: <StudentScheduledTests /> },
+      { path: "student/preparation/company-mocks", element: <StudentCompanyMocks /> },
+      { path: "student/preparation/mock-campaigns", element: <StudentMockCampaigns /> },
+      { path: "student/preparation/section-performance", element: <StudentSectionPerformance /> },
+      { path: "student/preparation/assignments", element: <StudentAssignments /> },
+      { path: "student/preparation/practice-dashboard", element: <StudentPracticeDashboard /> },
+      { path: "student/preparation/improvement-reports", element: <StudentImprovementReports /> },
+      { path: "student/preparation/practice-history", element: <StudentPracticeHistory /> },
       { path: "student/preparation/take-test/:attemptId", element: <TakeTest /> },
       { path: "student/preparation/test-result/:attemptId", element: <TestResult /> },
       { path: "student/preparation/subjects", element: <SubjectPractice /> },

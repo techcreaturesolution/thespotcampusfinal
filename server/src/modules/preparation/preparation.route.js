@@ -23,7 +23,7 @@ router.post("/subjects/categories", authorizePermissions("Admin"), createCategor
 router.delete("/subjects/categories/:id", authorizePermissions("Admin"), deleteCategory);
 
 // =========== QUESTIONS ===========
-router.get("/questions", getAllQuestions);
+router.get("/questions", authorizePermissions("Admin"), getAllQuestions);
 router.get("/questions/practice/:subjectId", getPracticeQuestions);
 router.get("/questions/previous-year", getPreviousYearQuestions);
 router.get("/questions/previous-year/categories", getPreviousYearCategories);
@@ -36,7 +36,7 @@ router.patch("/questions/:id", authorizePermissions("Admin"), updateQuestion);
 router.delete("/questions/:id", authorizePermissions("Admin"), deleteQuestion);
 
 // =========== MOCK TESTS ===========
-router.get("/mock-tests", getAllMockTests);
+router.get("/mock-tests", authorizePermissions("Admin"), getAllMockTests);
 router.get("/mock-tests/active", getActiveMockTests);
 router.post("/mock-tests", authorizePermissions("Admin"), createMockTest);
 router.patch("/mock-tests/:id", authorizePermissions("Admin"), updateMockTest);

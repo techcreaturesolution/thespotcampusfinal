@@ -8,12 +8,17 @@ import {
   startReminderWorker,
   stopReminderWorker,
 } from "./src/modules/companyReminders/reminderNotification.worker.js";
+import {
+  startTestNotificationWorker,
+  stopTestNotificationWorker,
+} from "./src/modules/notifications/testNotification.worker.js";
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('🔄 Received SIGINT. Graceful shutdown...');
   try {
     stopReminderWorker();
+    stopTestNotificationWorker();
     await mongoose.connection.close();
     console.log('✅ MongoDB connection closed');
     process.exit(0);
@@ -30,6 +35,7 @@ try {
 
   server.listen(port, () => {
     startReminderWorker({ intervalMs: 60000, deps: { io } });
+    startTestNotificationWorker({ intervalMs: 60000 });
     console.log(`\n🚀 Server running on http://localhost:${port}`);
   });
 } catch (error) {

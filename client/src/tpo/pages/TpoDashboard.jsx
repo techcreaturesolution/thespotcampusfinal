@@ -23,6 +23,12 @@ import EligibleVsPlacedWidget from "../components/EligibleVsPlacedWidget";
 import PlacementTrendWidget from "../components/PlacementTrendWidget";
 import ExportReportsBar from "../components/ExportReportsBar";
 import TpoAnalyticsCommandCenter from "../components/TpoAnalyticsCommandCenter";
+import TestSeriesManager from "../components/TestSeriesManager";
+import ScheduledPracticeManager from "../components/ScheduledPracticeManager";
+import CompanyMockTemplateManager from "../components/CompanyMockTemplateManager";
+import MockCampaignManager from "../components/MockCampaignManager";
+import SectionPerformanceAnalytics from "../components/SectionPerformanceAnalytics";
+import AssignmentManager from "../components/AssignmentManager";
 
 const statConfig = [
   { key: "totalStudents", label: "Candidates", icon: FiUsers, iconBg: "bg-blue-100 text-blue-600", path: "/dashboard/tpo/manage-student" },
@@ -115,6 +121,18 @@ const TpoDashboard = ({ user }) => {
       <PlacementTrendWidget />
 
       <ExportReportsBar />
+
+      <TestSeriesManager />
+
+      <ScheduledPracticeManager />
+
+      <CompanyMockTemplateManager />
+
+      <MockCampaignManager />
+
+      <SectionPerformanceAnalytics />
+
+      <AssignmentManager />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Quick Shortcuts */}

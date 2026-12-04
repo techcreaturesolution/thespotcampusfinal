@@ -147,13 +147,17 @@ export const saveAttemptProgress = async (req, res) => {
     const answerMap = new Map();
     answers.forEach((ans) => {
       const qId = ans.question_id?.toString();
-      const sel = ans.selected_option !== undefined 
-        ? ans.selected_option 
-        : ans.selected_option_index;
+      const rawSel =
+        ans.selected_option !== undefined
+          ? ans.selected_option
+          : ans.selected_option_index;
+      const parsedSel =
+        rawSel !== undefined && rawSel !== null ? Number(rawSel) : -1;
+      const safeSel = Number.isInteger(parsedSel) && parsedSel >= -1 ? parsedSel : -1;
       if (qId) {
         answerMap.set(qId, {
-          selected_option: sel !== undefined && sel !== null ? Number(sel) : -1,
-          time_spent_seconds: ans.time_spent_seconds || 0,
+          selected_option: safeSel,
+          time_spent_seconds: Math.max(0, Number(ans.time_spent_seconds) || 0),
         });
       }
     });
@@ -204,9 +208,9 @@ export const submitMockTest = async (req, res) => {
   const marksPerQuestion = mockTest?.marks_per_question || 1;
   const negativeMarkValue = mockTest?.negative_marking ? (mockTest.negative_mark_value ?? 0.25) : 0;
 
-  // Server-authoritative timing calculation
+  // Server-authoritative timing calculation (never trust client time_taken_seconds)
   const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(attempt.started_at).getTime()) / 1000));
-  const finalTimeTaken = time_taken_seconds ? Math.min(time_taken_seconds, durationMinutes * 60) : elapsedSeconds;
+  const finalTimeTaken = Math.min(elapsedSeconds, durationMinutes * 60);
 
   // Fetch actual questions from database for secure authoritative grading
   const questionIds = attempt.answers.map((a) => a.question_id);
@@ -236,7 +240,13 @@ export const submitMockTest = async (req, res) => {
       selectedOpt = a.selected_option;
     }
 
-    if (selectedOpt === -1 || !dbQ) {
+    if (
+      !Number.isInteger(selectedOpt) ||
+      selectedOpt < 0 ||
+      !dbQ ||
+      !Array.isArray(dbQ.options) ||
+      selectedOpt >= dbQ.options.length
+    ) {
       skipped++;
       return {
         ...a.toObject(),

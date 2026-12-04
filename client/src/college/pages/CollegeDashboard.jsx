@@ -8,6 +8,12 @@ import Loading from "../../common/components/Loading";
 import Hero from "../../common/components/Hero";
 import DashboardCard from "../../common/components/DashboardCard";
 import InstitutionalAnalyticsDashboard from "../components/InstitutionalAnalyticsDashboard";
+import TestSeriesManager from "../../tpo/components/TestSeriesManager";
+import ScheduledPracticeManager from "../../tpo/components/ScheduledPracticeManager";
+import CompanyMockTemplateManager from "../../tpo/components/CompanyMockTemplateManager";
+import MockCampaignManager from "../../tpo/components/MockCampaignManager";
+import SectionPerformanceAnalytics from "../../tpo/components/SectionPerformanceAnalytics";
+import AssignmentManager from "../../tpo/components/AssignmentManager";
 
 const statConfig = [
   { key: "totalStudents", label: "Students", icon: FiUsers, iconBg: "bg-blue-100 text-blue-650", path: "/dashboard/college/manage-student" },
@@ -77,6 +83,18 @@ const CollegeDashboard = ({ user }) => {
       )}
 
       <InstitutionalAnalyticsDashboard />
+
+      <TestSeriesManager />
+
+      <ScheduledPracticeManager />
+
+      <CompanyMockTemplateManager />
+
+      <MockCampaignManager />
+
+      <SectionPerformanceAnalytics />
+
+      <AssignmentManager />
 
       {/* Shortcuts and Tools grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
