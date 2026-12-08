@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiCheck, FiX, FiClipboard } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import CodingProblemLibraryManager from "../components/CodingProblemLibraryManager";
+import TrainingProgramManager from "../../components/training/TrainingProgramManager";
 
 const EvaluatorDashboard = () => {
   const [assignments, setAssignments] = useState([]);
@@ -154,6 +156,9 @@ const EvaluatorDashboard = () => {
           ))}
         </div>
       )}
+
+      <CodingProblemLibraryManager userRole="Faculty" />
+      <TrainingProgramManager userRole="Faculty" />
     </div>
   );
 };

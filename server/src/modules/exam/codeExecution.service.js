@@ -7,6 +7,8 @@ import { BadRequestError } from "../../errors/customErrors.js";
 
 export const SUPPORTED_CODING_LANGUAGES = new Set(Object.values(CODING_LANGUAGES));
 export const MAX_SOURCE_CODE_BYTES = 65536; // 64 KB
+export const MAX_STDIN_BYTES = 262144; // 256 KB
+export const MAX_OUTPUT_CHARS = 10000;
 
 let customSandboxRunner = null;
 
@@ -44,10 +46,122 @@ export function validateSourceCode(sourceCode) {
   return sourceCode;
 }
 
-async function invokeIsolatedRunner({ language, source_code, stdin, time_limit_ms, memory_limit_kb }) {
+export function validateStdinSize(stdin = "") {
+  const str = String(stdin || "");
+  if (Buffer.byteLength(str, "utf8") > MAX_STDIN_BYTES) {
+    throw new BadRequestError("Standard input exceeds maximum allowed size (256 KB)");
+  }
+  return str;
+}
+
+export function normalizeProviderResponse(raw = {}) {
+  if (!raw || typeof raw !== "object") {
+    throw new BadRequestError("Invalid response from execution provider");
+  }
+  const statusId = raw?.status?.id;
+  let verdict = raw.verdict || null;
+  let compileError = raw.compile_error || raw.compile_output || "";
+  let runtimeError = raw.runtime_error || raw.stderr || "";
+  let timedOut = Boolean(raw.timed_out);
+  let memoryExceeded = Boolean(raw.memory_exceeded);
+
+  // Judge0 status ID mapping
+  if (statusId !== undefined) {
+    if (statusId === 3) verdict = CODING_VERDICTS.ACCEPTED;
+    else if (statusId === 4) verdict = CODING_VERDICTS.WRONG_ANSWER;
+    else if (statusId === 5) {
+      verdict = CODING_VERDICTS.TIME_LIMIT_EXCEEDED;
+      timedOut = true;
+    } else if (statusId === 6) {
+      verdict = CODING_VERDICTS.COMPILATION_ERROR;
+    } else if (statusId >= 7 && statusId <= 12) {
+      verdict = CODING_VERDICTS.RUNTIME_ERROR;
+    } else if (statusId === 13 || statusId === 14) {
+      verdict = CODING_VERDICTS.RUNTIME_ERROR;
+    }
+  }
+
+  return {
+    provider_ref: raw.token || raw.provider_ref || raw.job_id || "",
+    verdict,
+    stdout: String(raw.stdout || "").slice(0, MAX_OUTPUT_CHARS),
+    compile_error: compileError ? String(compileError).slice(0, 1000) : "",
+    runtime_error: runtimeError ? String(runtimeError).slice(0, 1000) : "",
+    timed_out: timedOut,
+    memory_exceeded: memoryExceeded,
+    runtime_ms: Number(raw.runtime_ms ?? (raw.time ? Number(raw.time) * 1000 : 0)),
+    memory_kb: Number(raw.memory_kb ?? raw.memory ?? 0),
+    retry_count: Number(raw.retry_count || 0),
+  };
+}
+
+export async function checkExecutionProviderHealth() {
+  if (customSandboxRunner) {
+    return {
+      healthy: true,
+      provider: "isolated-custom-runner",
+      mode: "sandbox-adapter",
+      checked_at: new Date().toISOString(),
+    };
+  }
+  const runnerUrl = process.env.CODE_EXECUTION_RUNNER_URL || process.env.JUDGE0_API_URL;
+  if (!runnerUrl) {
+    return {
+      healthy: false,
+      provider: "unconfigured",
+      reason: "Execution provider URL is not configured",
+      checked_at: new Date().toISOString(),
+    };
+  }
+  return {
+    healthy: true,
+    provider: process.env.JUDGE0_API_URL ? "judge0" : "isolated-http-runner",
+    checked_at: new Date().toISOString(),
+  };
+}
+
+export async function pollProviderExecution({
+  runnerUrl,
+  token,
+  headers = {},
+  maxPolls = 10,
+  intervalMs = 500,
+}) {
+  if (!runnerUrl || !token) {
+    throw new BadRequestError("runnerUrl and token are required for provider polling");
+  }
+  const pollUrl = `${runnerUrl.replace(/\/+$/, "")}/${encodeURIComponent(token)}`;
+  for (let i = 0; i < maxPolls; i++) {
+    const res = await fetch(pollUrl, { method: "GET", headers });
+    if (!res.ok) {
+      throw new BadRequestError(`Provider polling failed with status ${res.status}`);
+    }
+    const raw = await res.json();
+    const statusId = raw?.status?.id;
+    // Judge0: 1 = In Queue, 2 = Processing; terminal >= 3
+    if (statusId === undefined || statusId >= 3) {
+      return normalizeProviderResponse(raw);
+    }
+    if (intervalMs > 0) {
+      await new Promise((r) => setTimeout(r, intervalMs));
+    }
+  }
+  throw new BadRequestError("Code execution provider polling timed out");
+}
+
+async function invokeIsolatedRunner({
+  language,
+  provider_language_id,
+  source_code,
+  stdin,
+  time_limit_ms,
+  memory_limit_kb,
+}) {
+  validateStdinSize(stdin);
   // Zero secrets/env/hidden metadata ever passed into sandbox payload
   const sandboxPayload = {
     language,
+    ...(provider_language_id ? { language_id: provider_language_id } : {}),
     source_code,
     stdin: String(stdin || ""),
     time_limit_ms: Math.min(Math.max(Number(time_limit_ms) || 2000, 100), 15000),
@@ -55,10 +169,11 @@ async function invokeIsolatedRunner({ language, source_code, stdin, time_limit_m
   };
 
   if (customSandboxRunner) {
-    return customSandboxRunner(sandboxPayload);
+    const raw = await customSandboxRunner(sandboxPayload);
+    return normalizeProviderResponse(raw);
   }
 
-  const runnerUrl = process.env.CODE_EXECUTION_RUNNER_URL;
+  const runnerUrl = process.env.CODE_EXECUTION_RUNNER_URL || process.env.JUDGE0_API_URL;
   if (!runnerUrl) {
     throw new BadRequestError(
       "Isolated code execution sandbox is not configured (CODE_EXECUTION_RUNNER_URL missing)",
@@ -68,28 +183,81 @@ async function invokeIsolatedRunner({ language, source_code, stdin, time_limit_m
   const headers = { "Content-Type": "application/json" };
   if (process.env.CODE_EXECUTION_API_KEY) {
     headers["x-api-key"] = process.env.CODE_EXECUTION_API_KEY;
+  } else if (process.env.JUDGE0_API_KEY) {
+    headers["X-Auth-Token"] = process.env.JUDGE0_API_KEY;
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), sandboxPayload.time_limit_ms + 5000);
-  try {
-    const response = await fetch(runnerUrl, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(sandboxPayload),
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new BadRequestError(`Sandbox execution failed with status ${response.status}`);
+  const maxAttempts = 3;
+  let lastErr = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), sandboxPayload.time_limit_ms + 5000);
+    try {
+      const response = await fetch(runnerUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(sandboxPayload),
+        signal: controller.signal,
+      });
+      if (response.status >= 500) {
+        lastErr = new BadRequestError(`Execution provider unavailable (${response.status})`);
+        continue;
+      }
+      if (!response.ok) {
+        throw new BadRequestError(`Sandbox execution failed with status ${response.status}`);
+      }
+      const json = await response.json();
+      if (json?.token && (json?.status?.id === 1 || json?.status?.id === 2)) {
+        const polled = await pollProviderExecution({
+          runnerUrl,
+          token: json.token,
+          headers,
+        });
+        polled.retry_count = attempt;
+        return polled;
+      }
+      const normalized = normalizeProviderResponse(json);
+      normalized.retry_count = attempt;
+      return normalized;
+    } catch (err) {
+      if (err instanceof BadRequestError && !err.message.includes("unavailable")) {
+        throw err;
+      }
+      lastErr = err;
+    } finally {
+      clearTimeout(timeoutId);
     }
-    return await response.json();
-  } finally {
-    clearTimeout(timeoutId);
   }
+  throw lastErr || new BadRequestError("Code execution provider request failed after retries");
 }
 
-function normalizeOutput(text = "") {
-  return String(text || "").replace(/\r\n/g, "\n").trim();
+export function compareOutputs(actual = "", expected = "", { mode = "TRIM", tolerance = 1e-6 } = {}) {
+  const normActual = String(actual || "").replace(/\r\n/g, "\n");
+  const normExpected = String(expected || "").replace(/\r\n/g, "\n");
+
+  if (mode === "STRICT") {
+    return normActual === normExpected;
+  }
+  if (mode === "CASE_INSENSITIVE") {
+    return normActual.trim().toLowerCase() === normExpected.trim().toLowerCase();
+  }
+  if (mode === "NUMERIC_TOLERANCE") {
+    const aTokens = normActual.trim().split(/\s+/).filter(Boolean);
+    const eTokens = normExpected.trim().split(/\s+/).filter(Boolean);
+    if (aTokens.length !== eTokens.length) return false;
+    for (let i = 0; i < aTokens.length; i++) {
+      const aNum = Number(aTokens[i]);
+      const eNum = Number(eTokens[i]);
+      if (Number.isFinite(aNum) && Number.isFinite(eNum)) {
+        if (Math.abs(aNum - eNum) > Number(tolerance ?? 1e-6)) return false;
+      } else if (aTokens[i] !== eTokens[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+  // Default: TRIM
+  return normActual.trim() === normExpected.trim();
 }
 
 /**
@@ -119,6 +287,14 @@ export async function executeAndEvaluateTestCases({
   let compileOutput = "";
   let overallVerdict = CODING_VERDICTS.ACCEPTED;
   const sampleResults = [];
+  const publicResults = [];
+  let hiddenTotal = 0;
+  let hiddenPassed = 0;
+  let hiddenFailed = 0;
+
+  const comparisonMode = problem?.output_comparison_mode || "TRIM";
+  const numericTolerance = problem?.numeric_tolerance ?? 1e-6;
+  const scoringMode = problem?.scoring_mode || "PARTIAL";
 
   for (const tc of activeCases) {
     const weight = Number(tc.weight ?? 1);
@@ -128,29 +304,32 @@ export async function executeAndEvaluateTestCases({
       language,
       source_code: sourceCode,
       stdin: tc.input || "",
-      time_limit_ms: problem?.time_limit_ms || 2000,
-      memory_limit_kb: problem?.memory_limit_kb || 262144,
+      time_limit_ms: tc.time_limit_ms || problem?.time_limit_ms || 2000,
+      memory_limit_kb: tc.memory_limit_kb || problem?.memory_limit_kb || 262144,
     });
 
     maxRuntimeMs = Math.max(maxRuntimeMs, Number(execRes?.runtime_ms || 0));
     maxMemoryKb = Math.max(maxMemoryKb, Number(execRes?.memory_kb || 0));
 
-    let caseVerdict = execRes?.verdict || null;
-    if (!caseVerdict) {
-      if (execRes?.compile_error) {
-        caseVerdict = CODING_VERDICTS.COMPILATION_ERROR;
-        compileOutput = String(execRes.compile_error).slice(0, 1000);
-      } else if (execRes?.timed_out) {
-        caseVerdict = CODING_VERDICTS.TIME_LIMIT_EXCEEDED;
-      } else if (execRes?.memory_exceeded) {
-        caseVerdict = CODING_VERDICTS.MEMORY_LIMIT_EXCEEDED;
-      } else if (execRes?.runtime_error) {
-        caseVerdict = CODING_VERDICTS.RUNTIME_ERROR;
-      } else if (normalizeOutput(execRes?.stdout) === normalizeOutput(tc.expected_output)) {
-        caseVerdict = CODING_VERDICTS.ACCEPTED;
-      } else {
-        caseVerdict = CODING_VERDICTS.WRONG_ANSWER;
-      }
+    let caseVerdict = null;
+    if (execRes?.compile_error || execRes?.verdict === CODING_VERDICTS.COMPILATION_ERROR) {
+      caseVerdict = CODING_VERDICTS.COMPILATION_ERROR;
+      compileOutput = String(execRes.compile_error || "").slice(0, 1000);
+    } else if (execRes?.timed_out || execRes?.verdict === CODING_VERDICTS.TIME_LIMIT_EXCEEDED) {
+      caseVerdict = CODING_VERDICTS.TIME_LIMIT_EXCEEDED;
+    } else if (execRes?.memory_exceeded || execRes?.verdict === CODING_VERDICTS.MEMORY_LIMIT_EXCEEDED) {
+      caseVerdict = CODING_VERDICTS.MEMORY_LIMIT_EXCEEDED;
+    } else if (execRes?.runtime_error || execRes?.verdict === CODING_VERDICTS.RUNTIME_ERROR) {
+      caseVerdict = CODING_VERDICTS.RUNTIME_ERROR;
+    } else if (
+      compareOutputs(execRes?.stdout, tc.expected_output, {
+        mode: comparisonMode,
+        tolerance: numericTolerance,
+      })
+    ) {
+      caseVerdict = CODING_VERDICTS.ACCEPTED;
+    } else {
+      caseVerdict = CODING_VERDICTS.WRONG_ANSWER;
     }
 
     const passed = caseVerdict === CODING_VERDICTS.ACCEPTED;
@@ -159,6 +338,26 @@ export async function executeAndEvaluateTestCases({
       earnedWeight += weight;
     } else if (overallVerdict === CODING_VERDICTS.ACCEPTED) {
       overallVerdict = caseVerdict;
+    }
+
+    const isHidden = tc.type === "HIDDEN" || (!tc.is_sample && tc.type !== "PUBLIC" && tc.type !== "SAMPLE");
+    if (isHidden) {
+      hiddenTotal += 1;
+      if (passed) hiddenPassed += 1;
+      else hiddenFailed += 1;
+    } else {
+      publicResults.push({
+        test_case_id: tc._id ? String(tc._id) : undefined,
+        name: tc.name || "",
+        type: tc.type || (tc.is_sample ? "SAMPLE" : "PUBLIC"),
+        passed,
+        verdict: caseVerdict,
+        runtime_ms: Number(execRes?.runtime_ms || 0),
+        memory_kb: Number(execRes?.memory_kb || 0),
+        input: tc.input,
+        expected_output: tc.expected_output,
+        actual_output: String(execRes?.stdout || "").slice(0, 1000),
+      });
     }
 
     if (includeSampleDetails && tc.is_sample) {
@@ -177,8 +376,13 @@ export async function executeAndEvaluateTestCases({
   }
 
   const maxScore = Number(problem?.marks || 10);
-  const score =
-    totalWeight > 0 ? Math.round(((earnedWeight / totalWeight) * maxScore) * 100) / 100 : 0;
+  let score = 0;
+  if (scoringMode === "ALL_OR_NOTHING") {
+    score = passedCount === activeCases.length ? maxScore : 0;
+  } else {
+    score = totalWeight > 0 ? Math.round(((earnedWeight / totalWeight) * maxScore) * 100) / 100 : 0;
+  }
+  score = Math.min(score, maxScore);
 
   return {
     execution_status:
@@ -189,11 +393,68 @@ export async function executeAndEvaluateTestCases({
     verdict: overallVerdict,
     score,
     max_score: maxScore,
+    scoring_mode: scoringMode,
     passed_test_cases: passedCount,
     total_test_cases: activeCases.length,
     compile_output: compileOutput,
     runtime_ms: maxRuntimeMs,
     memory_kb: maxMemoryKb,
     sample_results: includeSampleDetails ? sampleResults : undefined,
+    public_results: publicResults,
+    hidden_summary: {
+      total: hiddenTotal,
+      passed: hiddenPassed,
+      failed: hiddenFailed,
+    },
+  };
+}
+
+/**
+ * Executes source code against a single custom stdin input in the isolated runner.
+ */
+export async function executeCustomInput({
+  language,
+  sourceCode,
+  problem,
+  customInput = "",
+}) {
+  validateCodingLanguage(language, problem?.supported_languages || []);
+  validateSourceCode(sourceCode);
+
+  const execRes = await invokeIsolatedRunner({
+    language,
+    source_code: sourceCode,
+    stdin: String(customInput || ""),
+    time_limit_ms: problem?.time_limit_ms || 2000,
+    memory_limit_kb: problem?.memory_limit_kb || 262144,
+  });
+
+  let verdict = execRes?.verdict || CODING_VERDICTS.ACCEPTED;
+  let compileOutput = "";
+  let stderr = "";
+
+  if (execRes?.compile_error) {
+    verdict = CODING_VERDICTS.COMPILATION_ERROR;
+    compileOutput = String(execRes.compile_error).slice(0, 1000);
+  } else if (execRes?.timed_out) {
+    verdict = CODING_VERDICTS.TIME_LIMIT_EXCEEDED;
+  } else if (execRes?.memory_exceeded) {
+    verdict = CODING_VERDICTS.MEMORY_LIMIT_EXCEEDED;
+  } else if (execRes?.runtime_error) {
+    verdict = CODING_VERDICTS.RUNTIME_ERROR;
+    stderr = String(execRes.runtime_error).slice(0, 1000);
+  }
+
+  return {
+    execution_status:
+      verdict === CODING_VERDICTS.COMPILATION_ERROR
+        ? CODING_EVALUATION_STATUS.FAILED
+        : CODING_EVALUATION_STATUS.EVALUATED,
+    verdict,
+    stdout: String(execRes?.stdout || "").slice(0, 2000),
+    stderr,
+    compile_output: compileOutput,
+    runtime_ms: Number(execRes?.runtime_ms || 0),
+    memory_kb: Number(execRes?.memory_kb || 0),
   };
 }

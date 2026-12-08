@@ -111,6 +111,10 @@ const PaperSchema = new mongoose.Schema(
           required: true,
         },
         selectedOption: [String],
+        text_answer: {
+          type: String,
+          default: "",
+        },
       },
     ],
     score: {
@@ -232,6 +236,41 @@ const PaperSchema = new mongoose.Schema(
     ],
     problems_attempted: { type: Number, default: 0 },
     problems_solved: { type: Number, default: 0 },
+    // S12-07 Training Assessment Evaluation & Context
+    training_batch_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_training_batch",
+      default: null,
+      index: true,
+    },
+    manual_evaluations: [
+      {
+        question_id: { type: String, default: "" },
+        marks_awarded: { type: Number, default: 0 },
+        max_marks: { type: Number, default: 0 },
+        evaluator_id: { type: mongoose.Schema.Types.ObjectId, default: null },
+        remarks: { type: String, default: "" },
+        evaluated_at: { type: Date, default: Date.now },
+      },
+    ],
+    rubric_scores: [
+      {
+        criterion_name: { type: String, default: "" },
+        marks_awarded: { type: Number, default: 0 },
+        max_marks: { type: Number, default: 0 },
+        remarks: { type: String, default: "" },
+      },
+    ],
+    trainer_feedback: { type: String, default: "" },
+    evaluation_history: [
+      {
+        evaluator_id: { type: mongoose.Schema.Types.ObjectId, default: null },
+        final_score: { type: Number, default: 0 },
+        is_draft: { type: Boolean, default: false },
+        remarks: { type: String, default: "" },
+        evaluated_at: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true },
 );
@@ -240,5 +279,6 @@ PaperSchema.index({ exam_id: 1, student_id: 1, attempt_number: 1 });
 PaperSchema.index({ student_id: 1, createdAt: -1 });
 PaperSchema.index({ institute_id: 1, placement_drive_id: 1, stage_id: 1 });
 PaperSchema.index({ application_id: 1, exam_id: 1 });
+PaperSchema.index({ training_batch_id: 1, exam_id: 1 });
 
 export default mongoose.model("tbl_paper", PaperSchema);

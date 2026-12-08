@@ -4,6 +4,11 @@ import tbl_paper from "./paper.model.js";
 import PlacementDrive from "../placementDrive/placementDrive.model.js";
 import tbl_application from "../application/application.model.js";
 import tbl_application_status_history from "../application/applicationStatusHistory.model.js";
+import tbl_student from "../student/student.model.js";
+import tbl_coding_problem, {
+  tbl_coding_practice_submission,
+  tbl_coding_problem_test_case,
+} from "../codingProblem/codingProblem.model.js";
 import { dispatchApplicationNotification } from "../notifications/notification.service.js";
 import {
   APTITUDE_LIFECYCLE_STATUS,
@@ -182,6 +187,16 @@ export async function addCodingProblem(examId, problemPayload = {}, actor) {
   const exam = await tbl_exam.findById(toObjectId(examId, "examId"));
   if (!exam) throw new NotFoundError("Coding test not found");
   authorizeAptitudeManager(exam, actor);
+
+  if (
+    [
+      APTITUDE_LIFECYCLE_STATUS.OPEN,
+      APTITUDE_LIFECYCLE_STATUS.IN_PROGRESS,
+      APTITUDE_LIFECYCLE_STATUS.ENDED,
+    ].includes(exam.lifecycle_status)
+  ) {
+    throw new ConflictError("Cannot modify coding problems after assessment has commenced");
+  }
 
   const cleanProblem = validateProblemPayload(problemPayload, exam.allowed_languages || []);
   const nextOrder = (exam.problems?.length || 0) + 1;
@@ -398,6 +413,13 @@ export async function startCodingAttempt(examId, { applicationId } = {}, actor) 
   }
 
   const studentObjectId = toObjectId(actor.userId, "studentId");
+  if (
+    Array.isArray(exam.assigned_candidate_ids) &&
+    exam.assigned_candidate_ids.length > 0 &&
+    !exam.assigned_candidate_ids.some((id) => String(id) === String(studentObjectId))
+  ) {
+    throw new UnauthorizedError("You are not assigned to this recruitment coding round");
+  }
   const existingAttempts = await tbl_paper
     .find({ exam_id: String(exam._id), student_id: studentObjectId })
     .sort({ attempt_number: -1 })
@@ -567,6 +589,41 @@ export async function submitCodingSolution(attemptId, { problem_id, language, so
   attempt.coding_submissions.push(submissionEntry);
   await attempt.save();
 
+  // S11-12 non-blocking sync into unified coding submission table (RECRUITMENT_ROUND context)
+  try {
+    if (typeof tbl_coding_practice_submission?.create === "function") {
+      await tbl_coding_practice_submission.create({
+        submission_code: `REC-${String(attempt._id).slice(-4).toUpperCase()}-${existingSubs.length + 1}`,
+        problem_id: problem.source_library_problem_id || toObjectId(problem_id, "problem_id"),
+        problem_version: problem.problem_version || 1,
+        student_id: attempt.student_id,
+        institute_id: exam.institute_id || null,
+        language: validLang,
+        source_code,
+        mode: "SUBMIT",
+        submission_type: exam.placement_drive_id ? "RECRUITMENT_ROUND" : "ASSESSMENT",
+        exam_id: exam._id,
+        attempt_id: attempt._id,
+        placement_drive_id: exam.placement_drive_id || null,
+        attempt_number: existingSubs.length + 1,
+        submission_status: "COMPLETED",
+        evaluated_at: new Date(),
+        verdict: evalRes.verdict,
+        passed_test_cases: evalRes.passed_test_cases,
+        total_test_cases: evalRes.total_test_cases,
+        score: evalRes.score,
+        max_score: evalRes.max_score,
+        runtime_ms: evalRes.runtime_ms,
+        memory_kb: evalRes.memory_kb,
+        compile_output: evalRes.compile_output,
+        public_test_summary: evalRes.public_results || [],
+        hidden_summary: evalRes.hidden_summary || { total: 0, passed: 0, failed: 0 },
+      });
+    }
+  } catch {
+    // Non-blocking sync
+  }
+
   await writeAptitudeAudit({
     actor,
     targetId: attempt._id,
@@ -659,6 +716,12 @@ export async function finalizeCodingAttempt(attemptId, { submission_reason } = {
   // Sync application + S7-01/S5-10 dynamic next stage progression
   try {
     if (attempt.application_id && typeof tbl_application.findByIdAndUpdate === "function") {
+      const existingApp =
+        typeof tbl_application.findById === "function"
+          ? await tbl_application.findById(attempt.application_id).lean()
+          : null;
+      const prevStatus = existingApp?.application_status || existingApp?.status || "Applied";
+
       const updatedApp = await tbl_application.findByIdAndUpdate(
         attempt.application_id,
         {
@@ -675,7 +738,7 @@ export async function finalizeCodingAttempt(attemptId, { submission_reason } = {
           application_id: updatedApp._id,
           student_id: attempt.student_id,
           institute_id: exam.institute_id || null,
-          previous_status: "Applied",
+          previous_status: prevStatus,
           new_status: passed ? "CODING_COMPLETED" : "CODING_FAILED",
           changed_by: toObjectId(actor.userId, "actorId"),
           changed_by_role: actor.role,
@@ -696,36 +759,67 @@ export async function finalizeCodingAttempt(attemptId, { submission_reason } = {
     }
 
     if (exam.placement_drive_id && exam.stage_id && typeof PlacementDrive.updateOne === "function") {
-      const setPayload = { "registrations.$.outcome": passed ? "PENDING" : "REJECTED" };
-      if (passed && typeof PlacementDrive.findById === "function") {
-        const driveDoc = await PlacementDrive.findById(exam.placement_drive_id).select("recruitment_stages").lean();
-        const activeStages = (driveDoc?.recruitment_stages || [])
-          .filter((s) => s.active !== false && !s.is_archived)
-          .sort((a, b) => (a.order || 0) - (b.order || 0));
-        const idx = activeStages.findIndex((s) => String(s.stage_id) === String(exam.stage_id));
-        if (idx !== -1 && idx + 1 < activeStages.length) {
-          setPayload["registrations.$.current_stage_id"] = activeStages[idx + 1].stage_id;
-          setPayload["registrations.$.current_stage"] = activeStages[idx + 1].name;
+      const driveDoc =
+        typeof PlacementDrive.findById === "function"
+          ? await PlacementDrive.findById(exam.placement_drive_id)
+              .select("recruitment_stages registrations")
+              .lean()
+          : null;
+      const regEntry = (driveDoc?.registrations || []).find(
+        (r) => String(r.student_id) === String(attempt.student_id)
+      );
+      const alreadyRecorded = (regEntry?.stage_history || []).some(
+        (h) => String(h.stage_id) === String(exam.stage_id)
+      );
+
+      if (!alreadyRecorded) {
+        const setPayload = { "registrations.$.outcome": passed ? "PENDING" : "REJECTED" };
+        if (passed && driveDoc) {
+          const activeStages = (driveDoc.recruitment_stages || [])
+            .filter((s) => s.active !== false && !s.is_archived)
+            .sort((a, b) => (a.order || 0) - (b.order || 0));
+          const idx = activeStages.findIndex((s) => String(s.stage_id) === String(exam.stage_id));
+          if (idx !== -1 && idx + 1 < activeStages.length) {
+            setPayload["registrations.$.current_stage_id"] = activeStages[idx + 1].stage_id;
+            setPayload["registrations.$.current_stage"] = activeStages[idx + 1].name;
+          }
         }
-      }
-      await PlacementDrive.updateOne(
-        { _id: exam.placement_drive_id, "registrations.student_id": attempt.student_id },
-        {
-          $set: setPayload,
-          $push: {
-            "registrations.$.stage_history": {
-              stage_id: exam.stage_id,
-              stage_name: exam.title,
-              status: passed ? "PASSED" : "FAILED",
-              updated_at: now,
-              notes: `Coding score ${totalScore}/${maxScore} (${percentage}%)`,
+        await PlacementDrive.updateOne(
+          { _id: exam.placement_drive_id, "registrations.student_id": attempt.student_id },
+          {
+            $set: setPayload,
+            $push: {
+              "registrations.$.stage_history": {
+                stage_id: exam.stage_id,
+                stage_name: exam.title,
+                status: passed ? "PASSED" : "FAILED",
+                updated_at: now,
+                notes: `Coding score ${totalScore}/${maxScore} (${percentage}%)`,
+              },
             },
           },
-        },
-      );
+        );
+      }
     }
-  } catch {
-    // Non-fatal sync
+  } catch (syncErr) {
+    attempt.proctoring = {
+      ...(attempt.proctoring || {}),
+      reconciliation_status: "SYNC_FAILED",
+      sync_error: syncErr?.message || "Recruitment synchronization failed",
+      sync_failed_at: new Date(),
+    };
+    if (typeof attempt.save === "function") {
+      await attempt.save().catch(() => {});
+    }
+    await writeAptitudeAudit({
+      actor,
+      targetId: attempt._id,
+      targetModel: "tbl_paper",
+      instituteId: exam.institute_id,
+      companyId: exam.company_id,
+      action: "CODING_SYNC_FAILED",
+      metadata: { error: syncErr?.message || "Sync failed" },
+    });
   }
 
   await writeAptitudeAudit({
@@ -799,4 +893,565 @@ export async function getCodingDashboardStats(examId, actor) {
     problemAnalytics,
     attempts,
   };
+}
+
+// ---------- S11-12 RECRUITMENT CODING ASSESSMENT INTEGRATION ----------
+
+function assertRoundEditable(exam) {
+  if (
+    [
+      APTITUDE_LIFECYCLE_STATUS.OPEN,
+      APTITUDE_LIFECYCLE_STATUS.IN_PROGRESS,
+      APTITUDE_LIFECYCLE_STATUS.ENDED,
+    ].includes(exam.lifecycle_status)
+  ) {
+    throw new ConflictError("Cannot modify coding round configuration or candidates after assessment has started");
+  }
+}
+
+export async function assignLibraryProblemsToCodingRound(
+  examId,
+  { problem_ids = [], marks_by_id = {}, randomize_order = false } = {},
+  actor
+) {
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId"));
+  if (!exam) throw new NotFoundError("Coding test not found");
+  authorizeAptitudeManager(exam, actor);
+  assertRoundEditable(exam);
+
+  if (!Array.isArray(problem_ids) || problem_ids.length === 0) {
+    throw new BadRequestError("problem_ids array is required");
+  }
+
+  const objectIds = problem_ids.map((id) => toObjectId(id, "problem_id"));
+  const libProblems = await tbl_coding_problem
+    .find({
+      _id: { $in: objectIds },
+      status: "PUBLISHED",
+      is_deleted: { $ne: true },
+    })
+    .lean();
+
+  if (libProblems.length === 0) {
+    throw new NotFoundError("No published library problems found for the provided IDs");
+  }
+
+  const ordered = randomize_order
+    ? [...libProblems].sort(() => Math.random() - 0.5)
+    : libProblems;
+
+  const existingLibIds = new Set(
+    (exam.problems || [])
+      .map((p) => (p.source_library_problem_id ? String(p.source_library_problem_id) : null))
+      .filter(Boolean)
+  );
+
+  for (const lp of ordered) {
+    if (existingLibIds.has(String(lp._id))) continue;
+    const cases = await tbl_coding_problem_test_case
+      .find({ problem_id: lp._id, is_active: true, is_deleted: { $ne: true } })
+      .sort({ order: 1 })
+      .lean();
+
+    const mappedCases = (cases || []).map((tc) => ({
+      input: tc.input || "",
+      expected_output: tc.expected_output || "",
+      is_sample: tc.type === "SAMPLE" || tc.is_sample === true,
+      weight: Number(tc.weight ?? 1),
+      is_active: true,
+    }));
+
+    const diff = String(lp.difficulty || "medium").toLowerCase();
+    const mappedDifficulty = ["easy", "medium", "hard"].includes(diff) ? diff : "medium";
+    const marks = Number(marks_by_id[String(lp._id)] ?? lp.max_score ?? 20);
+
+    exam.problems.push({
+      title: lp.title,
+      source_library_problem_id: lp._id,
+      problem_version: lp.current_version || 1,
+      statement: lp.statement || lp.description || lp.title,
+      input_format: lp.input_format || "",
+      output_format: lp.output_format || "",
+      constraints: lp.constraints || "",
+      difficulty: mappedDifficulty,
+      marks: marks > 0 ? marks : 20,
+      time_limit_ms: Number(lp.time_limit_ms || 2000),
+      memory_limit_kb: Number(lp.memory_limit_mb || 256) * 1024,
+      supported_languages:
+        Array.isArray(lp.supported_languages) && lp.supported_languages.length > 0
+          ? lp.supported_languages
+          : exam.allowed_languages,
+      tags: Array.isArray(lp.tags) ? lp.tags : [],
+      order: (exam.problems?.length || 0) + 1,
+      is_active: true,
+      test_cases: mappedCases,
+    });
+  }
+
+  recalculateCodingTotals(exam);
+  exam.exam_version = (exam.exam_version || 1) + 1;
+  await exam.save();
+
+  await writeAptitudeAudit({
+    actor,
+    targetId: exam._id,
+    instituteId: exam.institute_id,
+    companyId: exam.company_id,
+    action: "CODING_LIBRARY_PROBLEMS_ASSIGNED",
+    changedFields: ["problems", "total_marks"],
+    metadata: { count: ordered.length },
+  });
+
+  return exam;
+}
+
+export async function getEligibleCandidatesForCodingRound(examId, actor) {
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId")).lean();
+  if (!exam) throw new NotFoundError("Coding test not found");
+  authorizeAptitudeManager(exam, actor);
+
+  const assignedSet = new Set((exam.assigned_candidate_ids || []).map(String));
+  const candidateMap = new Map();
+
+  if (exam.placement_drive_id && typeof PlacementDrive.findById === "function") {
+    const drive = await PlacementDrive.findById(exam.placement_drive_id).lean();
+    for (const reg of drive?.registrations || []) {
+      if (reg.outcome === "REJECTED" || reg.outcome === "WITHDRAWN") continue;
+      if (
+        exam.stage_id &&
+        reg.current_stage_id &&
+        String(reg.current_stage_id) !== String(exam.stage_id)
+      ) {
+        continue;
+      }
+      const sid = String(reg.student_id);
+      candidateMap.set(sid, {
+        student_id: sid,
+        drive_outcome: reg.outcome || "PENDING",
+        current_stage: reg.current_stage || null,
+        application_id: reg.application_id ? String(reg.application_id) : null,
+        application_status: null,
+        already_assigned: assignedSet.has(sid),
+      });
+    }
+  }
+
+  if (exam.job_id && typeof tbl_application.find === "function") {
+    const apps =
+      (await tbl_application
+        .find({
+          job_id: exam.job_id,
+          application_status: { $nin: ["Rejected", "Withdrawn"] },
+        })
+        .lean()) || [];
+    for (const app of apps) {
+      const sid = String(app.student_id);
+      const prev = candidateMap.get(sid) || {
+        student_id: sid,
+        drive_outcome: "PENDING",
+        current_stage: null,
+        already_assigned: assignedSet.has(sid),
+      };
+      candidateMap.set(sid, {
+        ...prev,
+        application_id: String(app._id),
+        application_status: app.application_status || app.round_status || "Applied",
+      });
+    }
+  }
+
+  const ids = Array.from(candidateMap.keys());
+  if (ids.length > 0 && typeof tbl_student?.find === "function") {
+    const studentFilter = { _id: { $in: ids } };
+    if (exam.institute_id) studentFilter.institute_id = exam.institute_id;
+    const students =
+      (await tbl_student
+        .find(studentFilter)
+        .select("student_name student_email academic_batch branch_id institute_id")
+        .lean()) || [];
+    const stMap = new Map(students.map((s) => [String(s._id), s]));
+    for (const sid of ids) {
+      const st = stMap.get(sid);
+      if (exam.institute_id && !st) {
+        candidateMap.delete(sid);
+        continue;
+      }
+      if (st) {
+        const entry = candidateMap.get(sid);
+        entry.student_name = st.student_name || null;
+        entry.student_email = st.student_email || null;
+        entry.academic_batch = st.academic_batch || null;
+        entry.branch_id = st.branch_id || null;
+      }
+    }
+  }
+
+  return {
+    exam_id: String(exam._id),
+    eligible_candidates: Array.from(candidateMap.values()),
+  };
+}
+
+export async function assignCandidatesToCodingRound(examId, { student_ids = [] } = {}, actor) {
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId"));
+  if (!exam) throw new NotFoundError("Coding test not found");
+  authorizeAptitudeManager(exam, actor);
+
+  if (!Array.isArray(student_ids) || student_ids.length === 0) {
+    throw new BadRequestError("student_ids array is required");
+  }
+
+  const candidateIds = student_ids.map((id) => toObjectId(id, "student_id"));
+
+  // Strict institute validation via tbl_student when available
+  if (exam.institute_id && typeof tbl_student?.find === "function") {
+    const validStudents =
+      (await tbl_student
+        .find({ _id: { $in: candidateIds }, institute_id: exam.institute_id })
+        .select("_id")
+        .lean()) || [];
+    if (validStudents.length > 0 || (await tbl_student.find({ _id: { $in: candidateIds } }).select("_id").lean())?.length > 0) {
+      const validSet = new Set(validStudents.map((s) => String(s._id)));
+      for (const cid of candidateIds) {
+        if (!validSet.has(String(cid))) {
+          throw new BadRequestError(`Candidate ${cid} does not belong to this institution`);
+        }
+      }
+    }
+  }
+
+  // Strict PlacementDrive registration + stage validation (never skip when registrations is empty)
+  if (exam.placement_drive_id && typeof PlacementDrive.findById === "function") {
+    const drive = await PlacementDrive.findById(exam.placement_drive_id).lean();
+    if (!drive) {
+      throw new NotFoundError("Linked placement drive not found");
+    }
+    const regMap = new Map(
+      (drive.registrations || []).map((r) => [String(r.student_id), r])
+    );
+    for (const cid of candidateIds) {
+      const reg = regMap.get(String(cid));
+      if (!reg) {
+        throw new BadRequestError(`Candidate ${cid} is not registered for this placement drive`);
+      }
+      if (reg.outcome === "REJECTED" || reg.outcome === "WITHDRAWN") {
+        throw new BadRequestError(`Candidate ${cid} is not in an eligible drive status`);
+      }
+      if (
+        exam.stage_id &&
+        reg.current_stage_id &&
+        String(reg.current_stage_id) !== String(exam.stage_id)
+      ) {
+        throw new BadRequestError(`Candidate ${cid} is not in the active recruitment stage for this round`);
+      }
+    }
+  }
+
+  // Strict Application validation when job_id is linked
+  if (exam.job_id && typeof tbl_application?.find === "function") {
+    const apps =
+      (await tbl_application
+        .find({ job_id: exam.job_id, student_id: { $in: candidateIds } })
+        .lean()) || [];
+    const appMap = new Map(apps.map((a) => [String(a.student_id), a]));
+    for (const cid of candidateIds) {
+      const app = appMap.get(String(cid));
+      if (!app) {
+        throw new BadRequestError(`Candidate ${cid} does not have an application for this job`);
+      }
+      if (["Rejected", "Withdrawn"].includes(app.application_status)) {
+        throw new BadRequestError(`Candidate ${cid} application status (${app.application_status}) is ineligible`);
+      }
+    }
+  }
+
+  const currentSet = new Set((exam.assigned_candidate_ids || []).map(String));
+  const newlyAssigned = [];
+  for (const cid of candidateIds) {
+    if (!currentSet.has(String(cid))) {
+      currentSet.add(String(cid));
+      exam.assigned_candidate_ids.push(cid);
+      newlyAssigned.push(cid);
+    }
+  }
+  await exam.save();
+
+  for (const cid of newlyAssigned) {
+    try {
+      await dispatchApplicationNotification({
+        recipientId: cid,
+        recipientRole: "Student",
+        eventType: "CODING_ROUND_ASSIGNED",
+        examId: exam._id,
+        driveId: exam.placement_drive_id || null,
+        instituteId: exam.institute_id || null,
+        title: `Coding Round Assigned: ${exam.title}`,
+        message: `You have been assigned to the coding assessment "${exam.title}".`,
+      });
+    } catch {
+      // Non-blocking notification
+    }
+  }
+
+  await writeAptitudeAudit({
+    actor,
+    targetId: exam._id,
+    instituteId: exam.institute_id,
+    companyId: exam.company_id,
+    action: "CODING_CANDIDATES_ASSIGNED",
+    metadata: { newly_assigned: newlyAssigned.length, total_assigned: exam.assigned_candidate_ids.length },
+  });
+
+  return {
+    exam_id: String(exam._id),
+    newly_assigned_count: newlyAssigned.length,
+    total_assigned_count: exam.assigned_candidate_ids.length,
+    assigned_candidate_ids: exam.assigned_candidate_ids.map(String),
+  };
+}
+
+export async function removeCandidateFromCodingRound(examId, studentId, actor) {
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId"));
+  if (!exam) throw new NotFoundError("Coding test not found");
+  authorizeAptitudeManager(exam, actor);
+  assertRoundEditable(exam);
+
+  const sid = String(toObjectId(studentId, "studentId"));
+  const existingAttempt = await tbl_paper.findOne({ exam_id: String(exam._id), student_id: sid }).lean();
+  if (existingAttempt) {
+    throw new ConflictError("Cannot remove candidate after they have started an attempt");
+  }
+
+  exam.assigned_candidate_ids = (exam.assigned_candidate_ids || []).filter((id) => String(id) !== sid);
+  await exam.save();
+
+  return {
+    exam_id: String(exam._id),
+    removed_student_id: sid,
+    total_assigned_count: exam.assigned_candidate_ids.length,
+  };
+}
+
+export async function listCodingRoundCandidates(examId, actor) {
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId")).lean();
+  if (!exam) throw new NotFoundError("Coding test not found");
+  authorizeAptitudeManager(exam, actor);
+
+  const attempts = await tbl_paper
+    .find({ exam_id: String(exam._id) })
+    .populate("student_id", "student_name student_email academic_batch branch_id")
+    .lean();
+
+  const attemptByStudent = new Map();
+  for (const a of attempts) {
+    const sid = String(a.student_id?._id || a.student_id);
+    attemptByStudent.set(sid, a);
+  }
+
+  const assignedIds = (exam.assigned_candidate_ids || []).map(String);
+  const allIds = Array.from(new Set([...assignedIds, ...attemptByStudent.keys()]));
+
+  const candidates = allIds.map((sid) => {
+    const a = attemptByStudent.get(sid);
+    return {
+      student_id: sid,
+      student_name: a?.student_id?.student_name || null,
+      student_email: a?.student_id?.student_email || null,
+      assigned: assignedIds.length === 0 || assignedIds.includes(sid),
+      attempt_id: a?._id ? String(a._id) : null,
+      attempt_status: a?.status || "NOT_STARTED",
+      evaluation_status: a?.evaluation_status || "PENDING",
+      score: a ? Number(a.final_score ?? a.score ?? 0) : 0,
+      max_score: a ? Number(a.max_score ?? exam.total_marks ?? 0) : Number(exam.total_marks ?? 0),
+      percentage: a ? Number(a.percentage ?? 0) : 0,
+      passed: a?.passed ?? null,
+      problems_solved: a?.problems_solved ?? 0,
+    };
+  });
+
+  return {
+    exam_id: String(exam._id),
+    assigned_count: assignedIds.length,
+    candidates,
+  };
+}
+
+export async function recalculateCodingRoundResults(examId, actor) {
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId")).lean();
+  if (!exam) throw new NotFoundError("Coding test not found");
+  authorizeAptitudeManager(exam, actor);
+
+  const attempts = await tbl_paper.find({ exam_id: String(exam._id) });
+  let updatedCount = 0;
+  let pendingCount = 0;
+  let infraErrorCount = 0;
+
+  for (const attempt of attempts) {
+    const subs = Array.isArray(attempt.coding_submissions) ? attempt.coding_submissions : [];
+    const hasPending = subs.some((s) =>
+      ["PENDING", "PROCESSING", "QUEUED"].includes(String(s.evaluation_status || "").toUpperCase())
+    );
+    const hasInfraError = subs.some(
+      (s) =>
+        ["FAILED", "ERROR", "EVALUATION_FAILED"].includes(String(s.evaluation_status || "").toUpperCase()) ||
+        String(s.execution_status || "").toUpperCase() === "FAILED"
+    );
+
+    if (hasInfraError) {
+      attempt.evaluation_status = "infrastructure_error";
+      attempt.passed = null;
+      await attempt.save();
+      infraErrorCount += 1;
+      continue;
+    }
+
+    if (hasPending) {
+      attempt.evaluation_status = "pending_evaluation";
+      attempt.passed = null;
+      await attempt.save();
+      pendingCount += 1;
+      continue;
+    }
+
+    const bestByProb = new Map();
+    for (const sub of subs) {
+      const pid = String(sub.problem_id);
+      const prev = bestByProb.get(pid);
+      if (!prev || Number(sub.score || 0) >= Number(prev.score || 0)) {
+        bestByProb.set(pid, sub);
+      }
+    }
+    const totalScore = Array.from(bestByProb.values()).reduce((sum, s) => sum + Number(s.score || 0), 0);
+    const maxScore = Number(exam.total_marks || 0);
+    const pct = maxScore > 0 ? Math.round((totalScore / maxScore) * 10000) / 100 : 0;
+    const passPct = Number(exam.passing_percentage ?? 40);
+    attempt.score = Math.round(totalScore * 100) / 100;
+    attempt.final_score = attempt.score;
+    attempt.max_score = maxScore;
+    attempt.percentage = pct;
+    attempt.passed = pct >= passPct;
+    attempt.evaluation_status = "evaluated";
+    await attempt.save();
+    updatedCount += 1;
+  }
+
+  return {
+    exam_id: String(exam._id),
+    recalculated_attempts: updatedCount,
+    pending_evaluation_attempts: pendingCount,
+    infrastructure_error_attempts: infraErrorCount,
+  };
+}
+
+export async function overrideCandidateCodingOutcome(
+  examId,
+  studentId,
+  { outcome, reason } = {},
+  actor
+) {
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId")).lean();
+  if (!exam) throw new NotFoundError("Coding test not found");
+  authorizeAptitudeManager(exam, actor);
+
+  const normalizedOutcome = String(outcome || "").trim().toUpperCase();
+  if (!["SHORTLISTED", "REJECTED", "HOLD", "PENDING", "PASSED"].includes(normalizedOutcome)) {
+    throw new BadRequestError("Invalid override outcome");
+  }
+  const cleanReason = typeof reason === "string" ? reason.trim() : "";
+  if (!cleanReason) {
+    throw new BadRequestError("Override reason is required");
+  }
+
+  const sid = toObjectId(studentId, "studentId");
+  const attempt = await tbl_paper.findOne({ exam_id: String(exam._id), student_id: sid });
+  const prevPassed = attempt?.passed ?? null;
+  if (attempt) {
+    attempt.passed = ["SHORTLISTED", "PASSED"].includes(normalizedOutcome);
+    await attempt.save();
+  }
+
+  if (exam.placement_drive_id && typeof PlacementDrive.updateOne === "function") {
+    await PlacementDrive.updateOne(
+      { _id: exam.placement_drive_id, "registrations.student_id": sid },
+      {
+        $set: {
+          "registrations.$.outcome": normalizedOutcome === "PASSED" ? "SHORTLISTED" : normalizedOutcome,
+        },
+        $push: {
+          "registrations.$.stage_history": {
+            stage_id: exam.stage_id || null,
+            stage_name: exam.title,
+            status: normalizedOutcome,
+            updated_at: new Date(),
+            updated_by: actor.userId || null,
+            notes: `Manual override: ${cleanReason}`,
+          },
+        },
+      }
+    );
+  }
+
+  await writeAptitudeAudit({
+    actor,
+    targetId: exam._id,
+    instituteId: exam.institute_id,
+    companyId: exam.company_id,
+    action: "CODING_OUTCOME_OVERRIDDEN",
+    metadata: {
+      student_id: String(sid),
+      previous_passed: prevPassed,
+      new_outcome: normalizedOutcome,
+      reason: cleanReason,
+    },
+  });
+
+  return {
+    exam_id: String(exam._id),
+    student_id: String(sid),
+    outcome: normalizedOutcome,
+    reason: cleanReason,
+  };
+}
+
+export async function exportCodingRoundReport(examId, { format = "json" } = {}, actor) {
+  const { candidates } = await listCodingRoundCandidates(examId, actor);
+  const exam = await tbl_exam.findById(toObjectId(examId, "examId")).lean();
+  const rows = candidates.map((c) => ({
+    exam_id: String(exam._id),
+    exam_title: exam.title,
+    placement_drive_id: exam.placement_drive_id ? String(exam.placement_drive_id) : "",
+    student_id: c.student_id,
+    student_name: c.student_name || "",
+    attempt_status: c.attempt_status,
+    evaluation_status: c.evaluation_status,
+    score: c.score,
+    max_score: c.max_score,
+    percentage: c.percentage,
+    qualification_status: c.passed === true ? "QUALIFIED" : c.passed === false ? "NOT_QUALIFIED" : "PENDING",
+    problems_solved: c.problems_solved,
+  }));
+
+  if (String(format).toLowerCase() === "csv") {
+    const headers = [
+      "exam_id",
+      "exam_title",
+      "placement_drive_id",
+      "student_id",
+      "student_name",
+      "attempt_status",
+      "evaluation_status",
+      "score",
+      "max_score",
+      "percentage",
+      "qualification_status",
+      "problems_solved",
+    ];
+    const lines = [
+      headers.join(","),
+      ...rows.map((r) => headers.map((h) => JSON.stringify(r[h] ?? "")).join(",")),
+    ];
+    return { format: "csv", total_rows: rows.length, csv: lines.join("\n") };
+  }
+
+  return { format: "json", total_rows: rows.length, rows };
 }

@@ -92,6 +92,10 @@ const StudentCompanyMocks = lazy(() => import("./student/pages/preparation/Stude
 const StudentMockCampaigns = lazy(() => import("./student/pages/preparation/StudentMockCampaigns"));
 const StudentSectionPerformance = lazy(() => import("./student/pages/preparation/StudentSectionPerformance"));
 const StudentAssignments = lazy(() => import("./student/pages/preparation/StudentAssignments"));
+const StudentCodingLibrary = lazy(() => import("./student/pages/preparation/StudentCodingLibrary"));
+const StudentCodingProblemDetail = lazy(() => import("./student/pages/preparation/StudentCodingProblemDetail"));
+const StudentTrainingDashboard = lazy(() => import("./student/pages/preparation/StudentTrainingDashboard"));
+const StudentReadinessDashboard = lazy(() => import("./student/pages/preparation/StudentReadinessDashboard"));
 const StudentPracticeDashboard = lazy(() => import("./student/pages/preparation/StudentPracticeDashboard"));
 const StudentImprovementReports = lazy(() => import("./student/pages/preparation/StudentImprovementReports"));
 const StudentPracticeHistory = lazy(() => import("./student/pages/preparation/StudentPracticeHistory"));
@@ -285,6 +289,11 @@ const router = createBrowserRouter([
       { path: "student/preparation/mock-campaigns", element: <StudentMockCampaigns /> },
       { path: "student/preparation/section-performance", element: <StudentSectionPerformance /> },
       { path: "student/preparation/assignments", element: <StudentAssignments /> },
+      { path: "student/preparation/coding-library", element: <StudentCodingLibrary /> },
+      { path: "student/preparation/coding-library/:problemId", element: <StudentCodingProblemDetail /> },
+      { path: "student/preparation/training", element: <StudentTrainingDashboard /> },
+      { path: "student/preparation/readiness", element: <StudentReadinessDashboard /> },
+      { path: "student/readiness", element: <StudentReadinessDashboard /> },
       { path: "student/preparation/practice-dashboard", element: <StudentPracticeDashboard /> },
       { path: "student/preparation/improvement-reports", element: <StudentImprovementReports /> },
       { path: "student/preparation/practice-history", element: <StudentPracticeHistory /> },

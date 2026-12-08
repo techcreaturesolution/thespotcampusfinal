@@ -29,6 +29,9 @@ import CompanyMockTemplateManager from "../components/CompanyMockTemplateManager
 import MockCampaignManager from "../components/MockCampaignManager";
 import SectionPerformanceAnalytics from "../components/SectionPerformanceAnalytics";
 import AssignmentManager from "../components/AssignmentManager";
+import CodingProblemLibraryManager from "../components/CodingProblemLibraryManager";
+import TrainingProgramManager from "../../components/training/TrainingProgramManager";
+import TpoReadinessAnalyticsWidget from "../components/TpoReadinessAnalyticsWidget";
 
 const statConfig = [
   { key: "totalStudents", label: "Candidates", icon: FiUsers, iconBg: "bg-blue-100 text-blue-600", path: "/dashboard/tpo/manage-student" },
@@ -133,6 +136,10 @@ const TpoDashboard = ({ user }) => {
       <SectionPerformanceAnalytics />
 
       <AssignmentManager />
+
+      <CodingProblemLibraryManager userRole="TPO" />
+      <TrainingProgramManager userRole="TPO" />
+      <TpoReadinessAnalyticsWidget />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Quick Shortcuts */}

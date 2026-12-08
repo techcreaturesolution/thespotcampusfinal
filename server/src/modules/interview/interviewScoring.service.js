@@ -688,6 +688,17 @@ export async function finalizeScorecard(scorecardId, payload = {}, actor = {}) {
     },
   });
 
+  import("../readiness/readiness.service.js")
+    .then(({ enqueueReadinessRecalculation }) =>
+      enqueueReadinessRecalculation({
+        studentId: scorecard.student_id,
+        instituteId: scorecard.institute_id || null,
+        triggerSource: "INTERVIEW_SCORECARD_FINALIZED",
+        idempotencyKey: `scorecard_final:${String(scorecard._id)}:${scorecard.scorecard_version || 1}`,
+      }),
+    )
+    .catch(() => {});
+
   if (payload.notify_student && session?.result_published && session?.student_id) {
     await dispatchApplicationNotification({
       eventType: "INTERVIEW_SCORE_FINALIZED",

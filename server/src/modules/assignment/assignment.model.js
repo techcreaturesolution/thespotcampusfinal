@@ -9,6 +9,12 @@ export const ASSIGNMENT_STATUS = Object.freeze({
   EVALUATED: "EVALUATED",
   CLOSED: "CLOSED",
   ARCHIVED: "ARCHIVED",
+  CANCELLED: "CANCELLED",
+});
+
+export const MODULE_SCOPE = Object.freeze({
+  ACADEMIC: "ACADEMIC",
+  TRAINING: "TRAINING",
 });
 
 export const ASSIGNMENT_TYPE = Object.freeze({
@@ -22,6 +28,14 @@ export const ASSIGNMENT_TYPE = Object.freeze({
   PROJECT: "PROJECT",
   PRACTICAL: "PRACTICAL",
   SUBJECTIVE: "SUBJECTIVE",
+  PRACTICAL_TASK: "PRACTICAL_TASK",
+  CODING_TASK: "CODING_TASK",
+  RESEARCH_TASK: "RESEARCH_TASK",
+  CASE_STUDY: "CASE_STUDY",
+  PROJECT_WORK: "PROJECT_WORK",
+  WRITTEN_ASSIGNMENT: "WRITTEN_ASSIGNMENT",
+  PRESENTATION: "PRESENTATION",
+  GROUP_ASSIGNMENT: "GROUP_ASSIGNMENT",
 });
 
 export const SUBMISSION_STATUS = Object.freeze({
@@ -29,16 +43,26 @@ export const SUBMISSION_STATUS = Object.freeze({
   SUBMITTED: "SUBMITTED",
   LATE_SUBMITTED: "LATE_SUBMITTED",
   RESUBMISSION_REQUESTED: "RESUBMISSION_REQUESTED",
+  RESUBMITTED: "RESUBMITTED",
   UNDER_EVALUATION: "UNDER_EVALUATION",
   EVALUATED: "EVALUATED",
+  REJECTED: "REJECTED",
 });
 
 export const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "application/pdf",
+  "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "application/zip",
+  "application/x-zip-compressed",
+  "text/plain",
+  "text/csv",
+  "application/json",
+  "text/javascript",
+  "application/javascript",
+  "text/x-python",
   "image/png",
   "image/jpeg",
 ]);
@@ -53,10 +77,37 @@ const AssignmentSchema = new mongoose.Schema(
     description: { type: String, default: "" },
     instructions: { type: String, default: "" },
     category: { type: String, default: "PRACTICE", trim: true },
+    module_scope: {
+      type: String,
+      enum: Object.values(MODULE_SCOPE),
+      default: MODULE_SCOPE.ACADEMIC,
+      index: true,
+    },
+    training_program_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_training_program",
+      default: null,
+      index: true,
+    },
+    training_batch_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_training_batch",
+      default: null,
+      index: true,
+    },
+    training_batch_ids: [{ type: mongoose.Schema.Types.ObjectId, ref: "tbl_training_batch" }],
     subject_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_prep_subject", default: null },
     topic: { type: String, default: "", trim: true },
     difficulty_level: { type: String, enum: ["easy", "medium", "hard", "mixed"], default: "medium" },
     learning_objectives: [{ type: String, trim: true }],
+    expected_output: { type: String, default: "" },
+    evaluation_criteria: { type: String, default: "" },
+    reference_links: [
+      {
+        title: { type: String, default: "" },
+        url: { type: String, required: true },
+      },
+    ],
     assignment_type: {
       type: String,
       enum: Object.values(ASSIGNMENT_TYPE),
@@ -66,10 +117,15 @@ const AssignmentSchema = new mongoose.Schema(
     passing_marks: { type: Number, default: 0, min: 0 },
     start_at: { type: Date, default: null },
     due_at: { type: Date, required: true },
+    late_due_at: { type: Date, default: null },
     publish_at: { type: Date, default: null },
     allow_late_submission: { type: Boolean, default: false },
     late_penalty_percentage: { type: Number, default: 0, min: 0, max: 100 },
+    allow_resubmission: { type: Boolean, default: false },
     max_attempts: { type: Number, default: 1, min: 1 },
+    allowed_submission_types: [{ type: String }],
+    allowed_file_formats: [{ type: String }],
+    max_file_size_mb: { type: Number, default: 10, min: 1, max: 50 },
     estimated_minutes: { type: Number, default: 30, min: 1 },
     visibility: { type: String, enum: ["TARGETED", "ALL_INSTITUTE"], default: "TARGETED" },
     status: {
@@ -78,6 +134,33 @@ const AssignmentSchema = new mongoose.Schema(
       default: ASSIGNMENT_STATUS.DRAFT,
       index: true,
     },
+    status_history: [
+      {
+        status: { type: String },
+        changed_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+        reason: { type: String, default: "" },
+        changed_at: { type: Date, default: Date.now },
+      },
+    ],
+    deadline_history: [
+      {
+        previous_due_at: { type: Date },
+        new_due_at: { type: Date },
+        reason: { type: String, default: "" },
+        changed_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+        changed_at: { type: Date, default: Date.now },
+      },
+    ],
+    distribution_history: [
+      {
+        batch_id: { type: mongoose.Schema.Types.ObjectId, default: null },
+        mode: { type: String, default: "BATCH" },
+        target_count: { type: Number, default: 0 },
+        distributed_count: { type: Number, default: 0 },
+        distributed_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+        distributed_at: { type: Date, default: Date.now },
+      },
+    ],
     results_published: { type: Boolean, default: false },
     assigned_evaluator_ids: [{ type: mongoose.Schema.Types.ObjectId }],
     eligibility_rule_set: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -93,6 +176,7 @@ const AssignmentSchema = new mongoose.Schema(
 );
 
 AssignmentSchema.index({ institute_id: 1, assignment_code: 1 }, { unique: true });
+AssignmentSchema.index({ institute_id: 1, module_scope: 1, training_program_id: 1, training_batch_id: 1 });
 
 export const tbl_assignment =
   mongoose.models.tbl_assignment || mongoose.model("tbl_assignment", AssignmentSchema);
@@ -119,6 +203,7 @@ const AssignmentAllocationSchema = new mongoose.Schema(
   {
     assignment_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_assignment", required: true },
     institute_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_college", default: null },
+    batch_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_training_batch", default: null, index: true },
     student_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_student", required: true, index: true },
     deadline_override: { type: Date, default: null },
     status: { type: String, enum: ["ASSIGNED", "SUBMITTED", "EVALUATED"], default: "ASSIGNED" },
@@ -128,6 +213,7 @@ const AssignmentAllocationSchema = new mongoose.Schema(
 );
 
 AssignmentAllocationSchema.index({ assignment_id: 1, student_id: 1 }, { unique: true });
+AssignmentAllocationSchema.index({ assignment_id: 1, batch_id: 1 });
 
 export const tbl_assignment_allocation =
   mongoose.models.tbl_assignment_allocation ||
@@ -137,6 +223,7 @@ const AssignmentSubmissionSchema = new mongoose.Schema(
   {
     assignment_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_assignment", required: true },
     institute_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_college", default: null },
+    batch_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_training_batch", default: null },
     student_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_student", required: true, index: true },
     attempt_number: { type: Number, default: 1, min: 1 },
     status: {
@@ -146,6 +233,18 @@ const AssignmentSubmissionSchema = new mongoose.Schema(
     },
     answers: { type: Array, default: [] },
     text_response: { type: String, default: "" },
+    external_links: [{ type: String }],
+    remarks: { type: String, default: "" },
+    resubmission_reason: { type: String, default: "" },
+    is_locked: { type: Boolean, default: false },
+    attachments: [
+      {
+        attachment_id: { type: mongoose.Schema.Types.ObjectId, default: null },
+        file_name: { type: String, default: "" },
+        mime_type: { type: String, default: "" },
+        file_size_bytes: { type: Number, default: 0 },
+      },
+    ],
     coding_submission: { type: mongoose.Schema.Types.Mixed, default: null },
     is_late: { type: Boolean, default: false },
     submitted_at: { type: Date, default: null },
@@ -169,6 +268,9 @@ const AssignmentSubmissionVersionSchema = new mongoose.Schema(
     student_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_student", required: true },
     attempt_number: { type: Number, required: true },
     snapshot: { type: mongoose.Schema.Types.Mixed, required: true },
+    resubmission_reason: { type: String, default: "" },
+    is_late: { type: Boolean, default: false },
+    attachments: { type: Array, default: [] },
     submitted_at: { type: Date, default: Date.now },
   },
   { timestamps: true },
@@ -231,6 +333,11 @@ const AssignmentEvaluationSchema = new mongoose.Schema(
       enum: ["APPROVED", "REJECTED", "RESUBMISSION_REQUESTED"],
       default: "APPROVED",
     },
+    is_draft: { type: Boolean, default: false },
+    results_published: { type: Boolean, default: false },
+    passing_marks: { type: Number, default: 0 },
+    remarks: { type: String, default: "" },
+    detailed_feedback: { type: String, default: "" },
     audit_trail: { type: Array, default: [] },
   },
   { timestamps: true },

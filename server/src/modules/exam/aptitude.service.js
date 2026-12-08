@@ -1201,6 +1201,17 @@ export async function submitAptitudeAttempt(attemptId, { answers, submission_rea
     },
   });
 
+  import("../readiness/readiness.service.js")
+    .then(({ enqueueReadinessRecalculation }) =>
+      enqueueReadinessRecalculation({
+        studentId: attempt.student_id,
+        instituteId: exam.institute_id || null,
+        triggerSource: "APTITUDE_ATTEMPT_SUBMITTED",
+        idempotencyKey: `aptitude_submit:${String(attempt._id)}`,
+      }),
+    )
+    .catch(() => {});
+
   return {
     attempt_id: String(attempt._id),
     status: attempt.status,
@@ -1257,6 +1268,17 @@ export async function evaluateAptitudeAttempt(attemptId, actor) {
     action: "APTITUDE_ATTEMPT_EVALUATED",
     metadata: { final_score: evalResult.final_score, passed: evalResult.passed },
   });
+
+  import("../readiness/readiness.service.js")
+    .then(({ enqueueReadinessRecalculation }) =>
+      enqueueReadinessRecalculation({
+        studentId: attempt.student_id,
+        instituteId: exam.institute_id || null,
+        triggerSource: "APTITUDE_ATTEMPT_EVALUATED",
+        idempotencyKey: `aptitude_eval:${String(attempt._id)}`,
+      }),
+    )
+    .catch(() => {});
 
   return { already_evaluated: false, attempt_id: String(attempt._id), ...evalResult };
 }

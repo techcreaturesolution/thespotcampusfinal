@@ -87,8 +87,25 @@ const ExamSchema = new mongoose.Schema(
         ],
         questionType: {
           type: String,
-          enum: ["single", "multiple"],
+          enum: [
+            "single",
+            "multiple",
+            "true_false",
+            "fill_blank",
+            "short_answer",
+            "descriptive",
+            "practical",
+          ],
           default: "single",
+        },
+        accepted_answers: {
+          type: [String],
+          default: [],
+        },
+        source_prep_question_id: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "tbl_prep_question",
+          default: null,
         },
         difficulty: {
           type: String,
@@ -299,6 +316,18 @@ const ExamSchema = new mongoose.Schema(
       type: [String],
       default: ["python", "javascript", "cpp", "java", "c"],
     },
+    assigned_candidate_ids: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "tbl_student",
+      },
+    ],
+    default_language: {
+      type: String,
+      default: "",
+      lowercase: true,
+      trim: true,
+    },
     submission_limit_per_problem: {
       type: Number,
       default: 10,
@@ -312,6 +341,12 @@ const ExamSchema = new mongoose.Schema(
     problems: [
       {
         title: { type: String, required: true, trim: true, maxlength: 200 },
+        source_library_problem_id: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "tbl_coding_problem",
+          default: null,
+        },
+        problem_version: { type: Number, default: 1 },
         statement: { type: String, required: true, trim: true },
         input_format: { type: String, default: "", trim: true },
         output_format: { type: String, default: "", trim: true },
@@ -434,6 +469,71 @@ const ExamSchema = new mongoose.Schema(
         ],
       },
     ],
+    // S12-07 Training Assessment Context
+    module_scope: {
+      type: String,
+      enum: ["PLACEMENT", "TRAINING"],
+      default: "PLACEMENT",
+      index: true,
+    },
+    training_program_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_training_program",
+      default: null,
+      index: true,
+    },
+    training_batch_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_training_batch",
+      default: null,
+      index: true,
+    },
+    training_batch_ids: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "tbl_training_batch",
+      },
+    ],
+    training_category: {
+      type: String,
+      default: "KNOWLEDGE_ASSESSMENT",
+      trim: true,
+    },
+    evaluation_method: {
+      type: String,
+      enum: ["AUTO", "MANUAL", "HYBRID", "RUBRIC"],
+      default: "AUTO",
+    },
+    assigned_evaluator_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    delivery_mode: {
+      type: String,
+      enum: ["ONLINE", "OFFLINE", "HYBRID"],
+      default: "ONLINE",
+    },
+    location_or_link: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    rubric_criteria: [
+      {
+        criterion_name: { type: String, required: true },
+        description: { type: String, default: "" },
+        max_marks: { type: Number, required: true, min: 0 },
+      },
+    ],
+    schedule_history: [
+      {
+        window_start_at: { type: Date },
+        window_end_at: { type: Date },
+        reason: { type: String, default: "" },
+        changed_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+        changed_at: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true },
 );
@@ -441,5 +541,6 @@ const ExamSchema = new mongoose.Schema(
 ExamSchema.index({ institute_id: 1, placement_drive_id: 1, stage_id: 1 });
 ExamSchema.index({ institute_id: 1, job_id: 1, round_id: 1 });
 ExamSchema.index({ lifecycle_status: 1, window_start_at: 1, window_end_at: 1 });
+ExamSchema.index({ institute_id: 1, module_scope: 1, training_program_id: 1, training_batch_id: 1 });
 
 export default mongoose.model("tbl_exam", ExamSchema);

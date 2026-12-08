@@ -20,6 +20,8 @@ import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
 import Hero from "../../common/components/Hero";
 import DashboardCard from "../../common/components/DashboardCard";
+import CodingProblemLibraryManager from "../../tpo/components/CodingProblemLibraryManager";
+import TrainingProgramManager from "../../components/training/TrainingProgramManager";
 
 const statConfig = [
   { key: "totalStudents", label: "Students", icon: FiUsers, iconBg: "bg-blue-100 text-blue-600", path: "/dashboard/admin/manage-student" },
@@ -227,6 +229,9 @@ const AdminDashboard = ({ user }) => {
           </div>
         </div>
       </div>
+
+      <CodingProblemLibraryManager userRole="Admin" />
+      <TrainingProgramManager userRole="Admin" />
     </div>
   );
 };

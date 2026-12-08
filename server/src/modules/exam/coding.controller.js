@@ -3,10 +3,18 @@ import { publishAptitudeResults } from "./aptitude.service.js";
 import {
   addCodingProblem,
   addProblemTestCase,
+  assignCandidatesToCodingRound,
+  assignLibraryProblemsToCodingRound,
   createOrConfigureCodingRound,
+  exportCodingRoundReport,
   finalizeCodingAttempt,
   getCodingDashboardStats,
+  getEligibleCandidatesForCodingRound,
   getStudentCodingOverview,
+  listCodingRoundCandidates,
+  overrideCandidateCodingOutcome,
+  recalculateCodingRoundResults,
+  removeCandidateFromCodingRound,
   runSampleTests,
   saveCodingDraft,
   startCodingAttempt,
@@ -143,6 +151,83 @@ export async function submitCodingSolutionHandler(req, res) {
 export async function finalizeCodingAttemptHandler(req, res) {
   try {
     const data = await finalizeCodingAttempt(req.params.attemptId, req.body || {}, buildActor(req));
+    res.status(StatusCodes.OK).json(data);
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function assignLibraryProblemsHandler(req, res) {
+  try {
+    const exam = await assignLibraryProblemsToCodingRound(req.params.examId, req.body || {}, buildActor(req));
+    res.status(StatusCodes.OK).json({ msg: "Library problems assigned to coding round", exam });
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function assignCandidatesHandler(req, res) {
+  try {
+    const data = await assignCandidatesToCodingRound(req.params.examId, req.body || {}, buildActor(req));
+    res.status(StatusCodes.OK).json(data);
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function removeCandidateHandler(req, res) {
+  try {
+    const data = await removeCandidateFromCodingRound(req.params.examId, req.params.studentId, buildActor(req));
+    res.status(StatusCodes.OK).json(data);
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function listCandidatesHandler(req, res) {
+  try {
+    const data = await listCodingRoundCandidates(req.params.examId, buildActor(req));
+    res.status(StatusCodes.OK).json(data);
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function recalculateResultsHandler(req, res) {
+  try {
+    const data = await recalculateCodingRoundResults(req.params.examId, buildActor(req));
+    res.status(StatusCodes.OK).json(data);
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function overrideCandidateOutcomeHandler(req, res) {
+  try {
+    const data = await overrideCandidateCodingOutcome(
+      req.params.examId,
+      req.params.studentId,
+      req.body || {},
+      buildActor(req)
+    );
+    res.status(StatusCodes.OK).json(data);
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function exportCodingRoundReportHandler(req, res) {
+  try {
+    const data = await exportCodingRoundReport(req.params.examId, req.query || {}, buildActor(req));
+    res.status(StatusCodes.OK).json(data);
+  } catch (error) {
+    handleError(res, error);
+  }
+}
+
+export async function getEligibleCandidatesHandler(req, res) {
+  try {
+    const data = await getEligibleCandidatesForCodingRound(req.params.examId, buildActor(req));
     res.status(StatusCodes.OK).json(data);
   } catch (error) {
     handleError(res, error);

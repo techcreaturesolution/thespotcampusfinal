@@ -3,12 +3,20 @@ import { authorizePermissions } from "../../middleware/authMiddleware.js";
 import {
   addProblemHandler,
   addTestCaseHandler,
+  assignCandidatesHandler,
+  assignLibraryProblemsHandler,
   codingLifecycleHandler,
   createCodingRoundHandler,
+  exportCodingRoundReportHandler,
   finalizeCodingAttemptHandler,
   getCodingStatsHandler,
+  getEligibleCandidatesHandler,
   getStudentCodingOverviewHandler,
+  listCandidatesHandler,
+  overrideCandidateOutcomeHandler,
   publishCodingResultsHandler,
+  recalculateResultsHandler,
+  removeCandidateHandler,
   runSampleTestsHandler,
   saveCodingDraftHandler,
   startCodingAttemptHandler,
@@ -25,6 +33,14 @@ router.route("/:examId/problems/:problemId/test-cases").post(authorizePermission
 router.route("/:examId/lifecycle").patch(authorizePermissions(...MANAGER_ROLES), codingLifecycleHandler);
 router.route("/:examId/publish-results").post(authorizePermissions(...MANAGER_ROLES), publishCodingResultsHandler);
 router.route("/:examId/dashboard").get(authorizePermissions(...MANAGER_ROLES), getCodingStatsHandler);
+router.route("/:examId/assign-library-problems").post(authorizePermissions(...MANAGER_ROLES), assignLibraryProblemsHandler);
+router.route("/:examId/candidates/assign").post(authorizePermissions(...MANAGER_ROLES), assignCandidatesHandler);
+router.route("/:examId/eligible-candidates").get(authorizePermissions(...MANAGER_ROLES), getEligibleCandidatesHandler);
+router.route("/:examId/candidates").get(authorizePermissions(...MANAGER_ROLES), listCandidatesHandler);
+router.route("/:examId/candidates/:studentId").delete(authorizePermissions(...MANAGER_ROLES), removeCandidateHandler);
+router.route("/:examId/candidates/:studentId/override").post(authorizePermissions(...MANAGER_ROLES), overrideCandidateOutcomeHandler);
+router.route("/:examId/recalculate-results").post(authorizePermissions(...MANAGER_ROLES), recalculateResultsHandler);
+router.route("/:examId/export").get(authorizePermissions(...MANAGER_ROLES), exportCodingRoundReportHandler);
 
 // Student routes
 router.route("/:examId/student/overview").get(authorizePermissions("Student"), getStudentCodingOverviewHandler);

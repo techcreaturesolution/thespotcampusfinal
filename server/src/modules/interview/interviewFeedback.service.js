@@ -276,6 +276,19 @@ export async function saveOrSubmitFeedback(sessionId, payload = {}, actor) {
     metadata: { status: nextStatus },
   });
 
+  if (isSubmit) {
+    import("../readiness/readiness.service.js")
+      .then(({ enqueueReadinessRecalculation }) =>
+        enqueueReadinessRecalculation({
+          studentId: session.student_id,
+          instituteId: session.institute_id || null,
+          triggerSource: "INTERVIEW_FEEDBACK_SUBMITTED",
+          idempotencyKey: `feedback_submit:${String(created._id)}:${created.feedback_version || 1}`,
+        }),
+      )
+      .catch(() => {});
+  }
+
   return { idempotent_replay: false, feedback: created };
 }
 

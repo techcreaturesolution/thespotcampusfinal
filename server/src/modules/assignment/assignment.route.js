@@ -1,25 +1,35 @@
 import { Router } from "express";
 import { authorizePermissions } from "../../middleware/authMiddleware.js";
+import { uploadDocument, validateUploadedFile } from "../../middleware/fileUploadMiddleware.js";
 import {
   allocateStudentsHandler,
   archiveAssignmentHandler,
   assignEvaluatorsHandler,
+  cancelAssignmentHandler,
   configureRubricHandler,
   createAssignmentHandler,
   deleteDraftAssignmentHandler,
   dispatchRemindersHandler,
+  distributeTrainingAssignmentHandler,
+  downloadAssignmentAttachmentHandler,
   duplicateAssignmentHandler,
   evaluateSubmissionHandler,
   extendDeadlineHandler,
   getAssignmentAnalyticsHandler,
   getAssignmentDetailsHandler,
+  getAssignmentDistributionHandler,
+  getAssignmentSubmissionsHandler,
   getEvaluatorQueueHandler,
   getStudentDashboardHandler,
+  getSubmissionHistoryHandler,
+  getTrainingAssignmentDashboardAnalyticsHandler,
   listAssignmentsHandler,
+  previewTrainingDistributionHandler,
   publishAssignmentHandler,
   publishResultsHandler,
   submitAssignmentHandler,
   updateAssignmentHandler,
+  uploadAssignmentAttachmentHandler,
 } from "./assignment.controller.js";
 
 const router = Router();
@@ -41,6 +51,16 @@ router
   .route("/submissions/:submissionId/evaluate")
   .post(authorizePermissions(...MANAGER_ROLES, "Evaluator"), evaluateSubmissionHandler);
 
+// Manager & Training Assignment Analytics
+router
+  .route("/training/analytics")
+  .get(authorizePermissions(...MANAGER_ROLES), getTrainingAssignmentDashboardAnalyticsHandler);
+
+// Attachment download
+router
+  .route("/attachments/:attachmentId/download")
+  .get(authorizePermissions(...MANAGER_ROLES, "Evaluator", "Student"), downloadAssignmentAttachmentHandler);
+
 // Manager endpoints
 router
   .route("/")
@@ -55,6 +75,9 @@ router
   .route("/:assignmentId/publish")
   .post(authorizePermissions(...MANAGER_ROLES), publishAssignmentHandler);
 router
+  .route("/:assignmentId/cancel")
+  .post(authorizePermissions(...MANAGER_ROLES), cancelAssignmentHandler);
+router
   .route("/:assignmentId/archive")
   .post(authorizePermissions(...MANAGER_ROLES), archiveAssignmentHandler);
 router
@@ -66,6 +89,27 @@ router
 router
   .route("/:assignmentId/allocate")
   .post(authorizePermissions(...MANAGER_ROLES), allocateStudentsHandler);
+router
+  .route("/:assignmentId/distribute/preview")
+  .post(authorizePermissions(...MANAGER_ROLES), previewTrainingDistributionHandler);
+router
+  .route("/:assignmentId/distribute")
+  .get(authorizePermissions(...MANAGER_ROLES), getAssignmentDistributionHandler)
+  .post(authorizePermissions(...MANAGER_ROLES), distributeTrainingAssignmentHandler);
+router
+  .route("/:assignmentId/submissions")
+  .get(authorizePermissions(...MANAGER_ROLES, "Evaluator"), getAssignmentSubmissionsHandler);
+router
+  .route("/:assignmentId/submissions/:studentId?/history")
+  .get(authorizePermissions(...MANAGER_ROLES, "Evaluator", "Student"), getSubmissionHistoryHandler);
+router
+  .route("/:assignmentId/attachments")
+  .post(
+    authorizePermissions(...MANAGER_ROLES, "Student"),
+    uploadDocument,
+    validateUploadedFile,
+    uploadAssignmentAttachmentHandler,
+  );
 router
   .route("/:assignmentId/extend-deadline")
   .post(authorizePermissions(...MANAGER_ROLES), extendDeadlineHandler);

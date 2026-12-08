@@ -14,6 +14,8 @@ import CompanyMockTemplateManager from "../../tpo/components/CompanyMockTemplate
 import MockCampaignManager from "../../tpo/components/MockCampaignManager";
 import SectionPerformanceAnalytics from "../../tpo/components/SectionPerformanceAnalytics";
 import AssignmentManager from "../../tpo/components/AssignmentManager";
+import CodingProblemLibraryManager from "../../tpo/components/CodingProblemLibraryManager";
+import TrainingProgramManager from "../../components/training/TrainingProgramManager";
 
 const statConfig = [
   { key: "totalStudents", label: "Students", icon: FiUsers, iconBg: "bg-blue-100 text-blue-650", path: "/dashboard/college/manage-student" },
@@ -95,6 +97,9 @@ const CollegeDashboard = ({ user }) => {
       <SectionPerformanceAnalytics />
 
       <AssignmentManager />
+
+      <CodingProblemLibraryManager userRole="College" />
+      <TrainingProgramManager userRole="College" />
 
       {/* Shortcuts and Tools grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
