@@ -39,23 +39,23 @@ import * as mig029 from "../src/migrations/20261208_005_skill_gap_analysis_index
 import * as mig030 from "../src/migrations/20261208_006_improvement_recommendations_indexes.js";
 
 describe("Migration Runner & Step 10 Migrations", () => {
-  it("discovers all 46 migrations in deterministic order with unique IDs and checksums", async () => {
+  it("discovers all 54 migrations in deterministic order with unique IDs and checksums", async () => {
     const migrations = await loadMigrations();
-    assert.equal(migrations.length, 46);
+    assert.equal(migrations.length, 54);
 
     const ids = migrations.map((m) => m.id);
-    assert.equal(new Set(ids).size, 46);
+    assert.equal(new Set(ids).size, 54);
 
     const numericCount = migrations.filter((m) => /^\d{3}_/.test(m.file)).length;
     const datedCount = migrations.filter((m) => /^\d{8}_\d{3}_/.test(m.file)).length;
     assert.equal(numericCount, 16);
-    assert.equal(datedCount, 30);
+    assert.equal(datedCount, 38);
 
     // Numeric migrations (001..015) must precede date-prefixed migrations (20261204_* / 20261207_*)
     const firstDatedIndex = migrations.findIndex((m) => /^\d{8}_\d{3}_/.test(m.file));
     assert.equal(firstDatedIndex, 16);
     assert.equal(migrations[firstDatedIndex].id, "20261204_001_test_series_indexes");
-    assert.equal(migrations[migrations.length - 1].id, "20261208_006_improvement_recommendations_indexes");
+    assert.equal(migrations[migrations.length - 1].id, "20261208_014_step13_security_idempotency_indexes");
 
     for (const m of migrations) {
       assert.ok(m.checksum && m.checksum.length === 16, `Missing checksum for ${m.file}`);

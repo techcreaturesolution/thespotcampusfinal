@@ -82,3 +82,17 @@ export const paymentLimiter = rateLimit({
   validate: { ip: false },
 });
 
+// AI Career Assistant rate limiter (S14-01)
+export const careerAssistantLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 35, // 35 AI prompts/plan generations per 15 minutes per user/IP
+  message: {
+    error: "Too many AI Career Assistant requests. Please wait a few minutes before sending more prompts.",
+    retryAfter: Math.ceil((15 * 60 * 1000) / 1000),
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `${req.user?.userId || getClientIp(req)}`,
+  validate: { ip: false },
+});
+

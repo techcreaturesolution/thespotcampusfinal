@@ -59,6 +59,11 @@ import {
   getTpoReadinessAnalytics,
   getTpoStudentReadinessDrilldown,
 } from "./tpoReadinessAnalytics.service.js";
+import { detectMissingSkills, getTpoMissingSkillsAnalytics } from "./missingSkills.service.js";
+import {
+  getInstitutionalPerformanceInsights,
+  getStudentPerformanceInsights,
+} from "./performanceInsights.service.js";
 
 function actorFromReq(req) {
   return {
@@ -618,6 +623,44 @@ export async function exportTpoReadinessCsvHandler(req, res) {
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="tpo-readiness-report.csv"');
     res.status(StatusCodes.OK).send(csv);
+  } catch (err) {
+    handleError(res, err);
+  }
+}
+
+export async function getMyMissingSkillsHandler(req, res) {
+  try {
+    const actor = actorFromReq(req);
+    const data = await detectMissingSkills(actor.userId, req.query || {}, actor);
+    res.status(StatusCodes.OK).json({ success: true, ...data });
+  } catch (err) {
+    handleError(res, err);
+  }
+}
+
+export async function getTpoMissingSkillsHandler(req, res) {
+  try {
+    const data = await getTpoMissingSkillsAnalytics(req.query || {}, actorFromReq(req));
+    res.status(StatusCodes.OK).json({ success: true, ...data });
+  } catch (err) {
+    handleError(res, err);
+  }
+}
+
+export async function getMyPerformanceInsightsHandler(req, res) {
+  try {
+    const actor = actorFromReq(req);
+    const data = await getStudentPerformanceInsights(actor.userId, req.query || {}, actor);
+    res.status(StatusCodes.OK).json({ success: true, ...data });
+  } catch (err) {
+    handleError(res, err);
+  }
+}
+
+export async function getInstitutionalPerformanceInsightsHandler(req, res) {
+  try {
+    const data = await getInstitutionalPerformanceInsights(req.query || {}, actorFromReq(req));
+    res.status(StatusCodes.OK).json({ success: true, ...data });
   } catch (err) {
     handleError(res, err);
   }

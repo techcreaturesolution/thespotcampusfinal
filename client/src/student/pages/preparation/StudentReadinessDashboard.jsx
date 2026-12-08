@@ -97,13 +97,45 @@ const StudentReadinessDashboard = () => {
             Centralized employability score, component breakdown, skill gaps, improvement recommendations, and historical progress.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => loadDashboard()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200"
-        >
-          <FiRefreshCw /> Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/student/performance-insights"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
+          >
+            AI Insights
+          </Link>
+          <Link
+            to="/student/career-recommendations"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
+          >
+            Career Recommendations
+          </Link>
+          <Link
+            to="/student/mock-interview"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
+          >
+            AI Mock Interview
+          </Link>
+          <Link
+            to="/student/missing-skills"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
+          >
+            Missing Skills
+          </Link>
+          <Link
+            to="/student/career-assistant"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"
+          >
+            AI Career Assistant
+          </Link>
+          <button
+            type="button"
+            onClick={() => loadDashboard()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200"
+          >
+            <FiRefreshCw /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Section 1: Readiness Overview */}

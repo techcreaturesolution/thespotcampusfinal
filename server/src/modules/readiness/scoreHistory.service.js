@@ -50,6 +50,9 @@ export async function getScoreTimeline(studentId, query = {}, actor = {}) {
     student_id: sId,
     snapshot_status: { $ne: "FAILED" },
     calculation_status: { $ne: "FAILED" },
+    ...(actor.role !== "Student" && actor.role !== "Admin" && actor.instituteId
+      ? { institute_id: toObjectId(actor.instituteId, "institute_id") }
+      : {}),
   };
 
   if (query.from_date || query.to_date) {
@@ -87,7 +90,13 @@ export async function getComponentWiseHistory(studentId, componentKey = null, ac
   const records = isModelActive(tbl_student_readiness_history, "find")
     ? await resolveQuery(
         tbl_student_readiness_history
-          .find({ student_id: sId, snapshot_status: { $ne: "FAILED" } })
+          .find({
+            student_id: sId,
+            snapshot_status: { $ne: "FAILED" },
+            ...(actor.role !== "Student" && actor.role !== "Admin" && actor.instituteId
+              ? { institute_id: toObjectId(actor.instituteId, "institute_id") }
+              : {}),
+          })
           .sort({ calculated_at: 1 }),
       )
     : [];
@@ -143,6 +152,12 @@ export async function getSnapshotDetails(snapshotId, actor = {}) {
   }
   if (actor.role !== "Student" && !VIEWER_ROLES.has(actor.role)) {
     throw httpError(403, "Unauthorized snapshot access");
+  }
+  if (actor.role !== "Student" && actor.role !== "Admin") {
+    const actorInst = actor.instituteId || actor.collegeId || null;
+    if (!actorInst || !snap.institute_id || String(snap.institute_id) !== String(actorInst)) {
+      throw httpError(403, "Cross-institution snapshot access denied");
+    }
   }
   return snap;
 }
@@ -209,7 +224,7 @@ export async function getInstituteHistoricalAnalytics(query = {}, actor = {}) {
   };
 
   const records = isModelActive(tbl_student_readiness_history, "find")
-    ? await resolveQuery(tbl_student_readiness_history.find(filter).sort({ calculated_at: -1 }).limit(500))
+    ? await resolveQuery(tbl_student_readiness_history.find(filter).sort({ calculated_at: -1 }))
     : [];
 
   const valid = (records || []).filter((r) => r.snapshot_status !== "FAILED" && r.overall_score !== null);

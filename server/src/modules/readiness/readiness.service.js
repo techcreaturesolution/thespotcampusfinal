@@ -554,7 +554,8 @@ export async function recalculateStudentReadiness(
       const cfgVersion = config.config_version || 1;
       const configChanged = Boolean(prevHist && Number(prevHist.config_version || 1) !== cfgVersion);
 
-      await tbl_student_readiness_history.create({
+      try {
+        await tbl_student_readiness_history.create({
         student_id: sId,
         institute_id: resolvedInst || null,
         config_version: cfgVersion,
@@ -578,6 +579,9 @@ export async function recalculateStudentReadiness(
         idempotency_key: idempotencyKey,
         calculated_at: now,
       });
+      } catch (err) {
+        if (err?.code !== 11000) throw err;
+      }
 
       if (prevHist && currScore !== null && (Math.abs(scoreDelta) >= 5 || prevHist.readiness_level !== result.readiness_level)) {
         import("../notifications/notification.model.js")
@@ -689,9 +693,12 @@ export async function bulkRecalculateReadiness(payload = {}, actor = {}) {
   }
   const instituteId = resolveInstituteId(actor, payload);
   let studentIds = Array.isArray(payload.student_ids) ? payload.student_ids : [];
+  if (studentIds.length > 100) {
+    throw httpError(400, "Bulk recalculation batch size cannot exceed 100 students per request");
+  }
   if (studentIds.length === 0 && isModelActive(tbl_student, "find")) {
     const stuFilter = instituteId ? { institute_id: instituteId } : {};
-    const stus = await resolveQuery(tbl_student.find(stuFilter).select("_id"));
+    const stus = await resolveQuery(tbl_student.find(stuFilter).select("_id").limit(100));
     studentIds = stus.map((s) => s._id);
   }
 

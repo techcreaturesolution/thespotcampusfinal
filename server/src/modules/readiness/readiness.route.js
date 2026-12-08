@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authorizePermissions } from "../../middleware/authMiddleware.js";
+import { requireAiFeatureAccess } from "../aiGovernance/aiGovernance.service.js";
 import {
   analyzeSkillGapHandler,
   assignRecommendationActivityHandler,
@@ -11,10 +12,13 @@ import {
   generateRecommendationsHandler,
   getAcademicGradingRuleHandler,
   getHistoricalAnalyticsHandler,
+  getInstitutionalPerformanceInsightsHandler,
   getMyAcademicReadinessHandler,
   getMyAptitudeReadinessHandler,
   getMyCodingReadinessHandler,
   getMyInterviewReadinessHandler,
+  getMyMissingSkillsHandler,
+  getMyPerformanceInsightsHandler,
   getMyReadinessHandler,
   getMyReadinessHistoryHandler,
   getMyRecommendationsHandler,
@@ -41,6 +45,7 @@ import {
   getStudentSkillGapHandler,
   getStudentTechnicalReadinessHandler,
   getTargetReadinessHandler,
+  getTpoMissingSkillsHandler,
   getTpoReadinessAnalyticsHandler,
   getTpoStudentDrilldownHandler,
   listScoreComponentsHandler,
@@ -195,5 +200,9 @@ router
 router.route("/tpo/analytics").get(authorizePermissions(...VIEWER_ROLES), getTpoReadinessAnalyticsHandler);
 router.route("/tpo/export").get(authorizePermissions(...VIEWER_ROLES), exportTpoReadinessCsvHandler);
 router.route("/tpo/students/:studentId").get(authorizePermissions(...VIEWER_ROLES), getTpoStudentDrilldownHandler);
+router.route("/skill-gap/missing").get(authorizePermissions("Student"), requireAiFeatureAccess("S14_05_MISSING_SKILLS"), getMyMissingSkillsHandler);
+router.route("/skill-gap/missing/tpo").get(authorizePermissions(...VIEWER_ROLES), getTpoMissingSkillsHandler);
+router.route("/insights/my").get(authorizePermissions("Student"), requireAiFeatureAccess("S14_09_PERFORMANCE_INSIGHTS"), getMyPerformanceInsightsHandler);
+router.route("/insights/institutional").get(authorizePermissions(...VIEWER_ROLES), getInstitutionalPerformanceInsightsHandler);
 
 export default router;

@@ -11,6 +11,7 @@ const TpoReadinessAnalyticsWidget = () => {
   const [levelFilter, setLevelFilter] = useState("");
   const [targetProfileFilter, setTargetProfileFilter] = useState("");
   const [drilldown, setDrilldown] = useState(null);
+  const [aiAnalytics, setAiAnalytics] = useState(null);
 
   const loadAnalytics = async () => {
     setLoading(true);
@@ -20,8 +21,12 @@ const TpoReadinessAnalyticsWidget = () => {
       if (batchFilter) qs.set("academic_batch", batchFilter);
       if (levelFilter) qs.set("readiness_level", levelFilter);
       if (targetProfileFilter) qs.set("target_profile_code", targetProfileFilter);
-      const { data: res } = await customFetch.get(`/readiness/tpo/analytics?${qs.toString()}`);
-      setData(res || null);
+      const [resWrap, aiWrap] = await Promise.all([
+        customFetch.get(`/readiness/tpo/analytics?${qs.toString()}`),
+        customFetch.get("/career-assistant/tpo/analytics").catch(() => ({ data: null })),
+      ]);
+      setData(resWrap.data || null);
+      setAiAnalytics(aiWrap.data || null);
     } catch (err) {
       setError(err?.response?.data?.msg || "Failed to load TPO Readiness Analytics");
     } finally {
@@ -366,6 +371,20 @@ const TpoReadinessAnalyticsWidget = () => {
               </div>
               <div className="text-slate-600">
                 Timeline snapshots: {(drilldown.timeline || []).length} · Recommendations: {(drilldown.recommendations || []).length}
+              </div>
+            </div>
+          )}
+
+          {aiAnalytics?.overview && (
+            <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50/30 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-900">AI Career Assistant Institutional Engagement</span>
+                <span className="text-[11px] text-slate-500">{aiAnalytics.privacy_notice}</span>
+              </div>
+              <div className="text-slate-700">
+                Active Students: <strong>{aiAnalytics.overview.active_students_count}</strong> · Interactions:{" "}
+                <strong>{aiAnalytics.overview.total_interactions}</strong> · Approved Plans:{" "}
+                <strong>{aiAnalytics.overview.approved_prep_plans}</strong> / {aiAnalytics.overview.total_prep_plans}
               </div>
             </div>
           )}

@@ -96,6 +96,14 @@ const StudentCodingLibrary = lazy(() => import("./student/pages/preparation/Stud
 const StudentCodingProblemDetail = lazy(() => import("./student/pages/preparation/StudentCodingProblemDetail"));
 const StudentTrainingDashboard = lazy(() => import("./student/pages/preparation/StudentTrainingDashboard"));
 const StudentReadinessDashboard = lazy(() => import("./student/pages/preparation/StudentReadinessDashboard"));
+const StudentCareerAssistant = lazy(() => import("./student/pages/preparation/StudentCareerAssistant"));
+const StudentResumeAnalysis = lazy(() => import("./student/pages/preparation/StudentResumeAnalysis"));
+const StudentMissingSkills = lazy(() => import("./student/pages/preparation/StudentMissingSkills"));
+const StudentMockInterview = lazy(() => import("./student/pages/preparation/StudentMockInterview"));
+const StudentCareerRecommendations = lazy(() => import("./student/pages/preparation/StudentCareerRecommendations"));
+const StudentPerformanceInsights = lazy(() => import("./student/pages/preparation/StudentPerformanceInsights"));
+const StudentAiUsage = lazy(() => import("./student/pages/preparation/StudentAiUsage"));
+const StudentAiHistory = lazy(() => import("./student/pages/preparation/StudentAiHistory"));
 const StudentPracticeDashboard = lazy(() => import("./student/pages/preparation/StudentPracticeDashboard"));
 const StudentImprovementReports = lazy(() => import("./student/pages/preparation/StudentImprovementReports"));
 const StudentPracticeHistory = lazy(() => import("./student/pages/preparation/StudentPracticeHistory"));
@@ -294,6 +302,20 @@ const router = createBrowserRouter([
       { path: "student/preparation/training", element: <StudentTrainingDashboard /> },
       { path: "student/preparation/readiness", element: <StudentReadinessDashboard /> },
       { path: "student/readiness", element: <StudentReadinessDashboard /> },
+      { path: "student/career-assistant", element: <StudentCareerAssistant /> },
+      { path: "student/preparation/career-assistant", element: <StudentCareerAssistant /> },
+      { path: "student/resume-analysis", element: <StudentResumeAnalysis /> },
+      { path: "student/preparation/resume-analysis", element: <StudentResumeAnalysis /> },
+      { path: "student/missing-skills", element: <StudentMissingSkills /> },
+      { path: "student/preparation/missing-skills", element: <StudentMissingSkills /> },
+      { path: "student/mock-interview", element: <StudentMockInterview /> },
+      { path: "student/preparation/mock-interview", element: <StudentMockInterview /> },
+      { path: "student/career-recommendations", element: <StudentCareerRecommendations /> },
+      { path: "student/preparation/career-recommendations", element: <StudentCareerRecommendations /> },
+      { path: "student/performance-insights", element: <StudentPerformanceInsights /> },
+      { path: "student/preparation/performance-insights", element: <StudentPerformanceInsights /> },
+      { path: "student/ai-usage", element: <StudentAiUsage /> },
+      { path: "student/ai-history", element: <StudentAiHistory /> },
       { path: "student/preparation/practice-dashboard", element: <StudentPracticeDashboard /> },
       { path: "student/preparation/improvement-reports", element: <StudentImprovementReports /> },
       { path: "student/preparation/practice-history", element: <StudentPracticeHistory /> },
