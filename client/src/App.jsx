@@ -104,6 +104,16 @@ const StudentCareerRecommendations = lazy(() => import("./student/pages/preparat
 const StudentPerformanceInsights = lazy(() => import("./student/pages/preparation/StudentPerformanceInsights"));
 const StudentAiUsage = lazy(() => import("./student/pages/preparation/StudentAiUsage"));
 const StudentAiHistory = lazy(() => import("./student/pages/preparation/StudentAiHistory"));
+const StudentCareerEvents = lazy(() => import("./student/pages/preparation/StudentCareerEvents"));
+const AlumniDirectoryPage = lazy(() => import("./student/pages/preparation/AlumniDirectoryPage"));
+const AlumniMentorshipPage = lazy(() => import("./student/pages/preparation/AlumniMentorshipPage"));
+const PlacementPolicyPage = lazy(() => import("./tpo/pages/PlacementPolicyPage"));
+const DocumentManagementPage = lazy(() => import("./student/pages/preparation/DocumentManagementPage"));
+const RecruiterPortalPage = lazy(() => import("./recruiter/pages/RecruiterPortalPage"));
+const MultiInstitutionCampaignsPage = lazy(() => import("./recruiter/pages/MultiInstitutionCampaignsPage"));
+const CalendarIntegrationsPage = lazy(() => import("./student/pages/preparation/CalendarIntegrationsPage"));
+const EnterpriseApiPage = lazy(() => import("./admin/pages/EnterpriseApiPage"));
+const EnterpriseAccessPage = lazy(() => import("./admin/pages/EnterpriseAccessPage"));
 const StudentPracticeDashboard = lazy(() => import("./student/pages/preparation/StudentPracticeDashboard"));
 const StudentImprovementReports = lazy(() => import("./student/pages/preparation/StudentImprovementReports"));
 const StudentPracticeHistory = lazy(() => import("./student/pages/preparation/StudentPracticeHistory"));
@@ -316,6 +326,16 @@ const router = createBrowserRouter([
       { path: "student/preparation/performance-insights", element: <StudentPerformanceInsights /> },
       { path: "student/ai-usage", element: <StudentAiUsage /> },
       { path: "student/ai-history", element: <StudentAiHistory /> },
+      { path: "student/career-events", element: <StudentCareerEvents /> },
+      { path: "student/alumni", element: <AlumniDirectoryPage /> },
+      { path: "student/mentorship", element: <AlumniMentorshipPage /> },
+      { path: "tpo/placement-policies", element: <PlacementPolicyPage /> },
+      { path: "student/documents-vault", element: <DocumentManagementPage /> },
+      { path: "recruiter/portal", element: <RecruiterPortalPage /> },
+      { path: "recruiter/multi-institution", element: <MultiInstitutionCampaignsPage /> },
+      { path: "student/calendar-integrations", element: <CalendarIntegrationsPage /> },
+      { path: "admin/enterprise-api", element: <EnterpriseApiPage /> },
+      { path: "admin/enterprise-access", element: <EnterpriseAccessPage /> },
       { path: "student/preparation/practice-dashboard", element: <StudentPracticeDashboard /> },
       { path: "student/preparation/improvement-reports", element: <StudentImprovementReports /> },
       { path: "student/preparation/practice-history", element: <StudentPracticeHistory /> },
