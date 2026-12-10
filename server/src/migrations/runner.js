@@ -13,8 +13,8 @@ const LOCK_ID = "__MIGRATION_LOCK__";
 
 const MIGRATION_FILE_PATTERN = /^(?:\d{3}|\d{8}_\d{3})_.*\.js$/;
 
-export async function loadMigrations(migrationsDir = __dirname) {
-  const files = fs
+export async function loadMigrations(migrationsDir = __dirname, onlyId = null) {
+  let files = fs
     .readdirSync(migrationsDir)
     .filter((f) => MIGRATION_FILE_PATTERN.test(f))
     .sort((a, b) => {
@@ -23,6 +23,16 @@ export async function loadMigrations(migrationsDir = __dirname) {
       if (aDate !== bDate) return aDate ? 1 : -1;
       return a.localeCompare(b);
     });
+
+  if (onlyId) {
+    const cleanOnly = String(onlyId).trim();
+    const matchedFiles = files.filter(
+      (f) => f === cleanOnly || f.replace(/\.js$/, "") === cleanOnly,
+    );
+    if (matchedFiles.length > 0) {
+      files = matchedFiles;
+    }
+  }
 
   const migrations = [];
   const seenIds = new Set();
@@ -42,16 +52,33 @@ export async function loadMigrations(migrationsDir = __dirname) {
   return migrations;
 }
 
-async function acquireLock() {
-  const existing = await MigrationHistory.findOne({ migrationId: LOCK_ID });
-  if (existing && existing.status === "running") {
-    throw new Error(`Migration lock active since ${existing.updatedAt}`);
+export async function acquireLock(staleTtlMs = 10 * 60 * 1000) {
+  const staleCutoff = new Date(Date.now() - staleTtlMs);
+  try {
+    return await MigrationHistory.findOneAndUpdate(
+      {
+        migrationId: LOCK_ID,
+        $or: [
+          { status: { $ne: "running" } },
+          { updatedAt: { $lt: staleCutoff } },
+        ],
+      },
+      {
+        $set: {
+          migrationId: LOCK_ID,
+          name: "Execution Lock",
+          status: "running",
+          error: null,
+        },
+      },
+      { upsert: true, new: true },
+    );
+  } catch (err) {
+    if (err?.code === 11000) {
+      throw new Error("Migration lock already active (concurrent execution blocked)");
+    }
+    throw err;
   }
-  await MigrationHistory.findOneAndUpdate(
-    { migrationId: LOCK_ID },
-    { migrationId: LOCK_ID, name: "Execution Lock", status: "running" },
-    { upsert: true }
-  );
 }
 
 async function releaseLock() {
@@ -61,8 +88,15 @@ async function releaseLock() {
   ).catch(() => {});
 }
 
-export async function runMigrations(command = "status") {
-  const migrations = await loadMigrations();
+export async function runMigrations(command = "status", options = {}) {
+  const onlyId = options?.only ? String(options.only).trim() : null;
+  const allMigrations = await loadMigrations(__dirname, onlyId);
+  const migrations = onlyId
+    ? allMigrations.filter((m) => m.id === onlyId || m.file === onlyId)
+    : allMigrations;
+  if (onlyId && migrations.length === 0) {
+    throw new Error(`Migration not found for --only=${onlyId}`);
+  }
   const db = mongoose.connection.db;
 
   if (command === "status") {
@@ -130,10 +164,11 @@ export async function runMigrations(command = "status") {
   if (command === "rollback") {
     await acquireLock();
     try {
-      const lastApplied = await MigrationHistory.findOne({
-        migrationId: { $ne: LOCK_ID },
+      const rollbackFilter = {
+        migrationId: onlyId ? onlyId : { $ne: LOCK_ID },
         status: "applied",
-      }).sort("-appliedAt");
+      };
+      const lastApplied = await MigrationHistory.findOne(rollbackFilter).sort("-appliedAt");
       if (!lastApplied) return { status: "nothing_to_rollback" };
       const mod = migrations.find((m) => m.id === lastApplied.migrationId);
       if (!mod || !mod.down) throw new Error(`No rollback handler for ${lastApplied.migrationId}`);
@@ -154,12 +189,18 @@ export async function runMigrations(command = "status") {
 const isCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isCli) {
   const cmd = process.argv[2] || "status";
+  const onlyArg = process.argv.find((a) => a.startsWith("--only="));
+  const only = onlyArg ? onlyArg.slice("--only=".length) : null;
   if (!process.env.MONGO_URL) {
     console.error("MONGO_URL not set");
     process.exit(1);
   }
-  await mongoose.connect(process.env.MONGO_URL, { serverSelectionTimeoutMS: 5000 });
-  const out = await runMigrations(cmd);
+  await mongoose.connect(process.env.MONGO_URL, {
+    serverSelectionTimeoutMS: 5000,
+    autoCreate: false,
+    autoIndex: false,
+  });
+  const out = await runMigrations(cmd, { only });
   console.log(JSON.stringify(out, null, 2));
   await mongoose.disconnect();
   process.exit(0);

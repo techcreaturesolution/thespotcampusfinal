@@ -1,7 +1,12 @@
 import { UnauthenticatedError, UnauthorizedError } from "../errors/customErrors.js";
 import { verifyJWT } from "../utils/tokenUtils.js";
-import tbl_payment from "../modules/subscription/payment.model.js";
+import { getActiveStudentSubscription } from "../services/subscription.service.js";
 import { resolveCompanyRecruitmentActor } from "../utils/recruiterUtils.js";
+import { isRoleAllowed, normalizeRole } from "../rbac/roleRegistry.js";
+import {
+  enforceResourceScope,
+  hasAllPermissions,
+} from "../rbac/rbac.service.js";
 
 // Legacy authentication middleware (kept for compatibility)
 export const authenticateUser = (req, res, next) => {
@@ -16,13 +21,24 @@ export const authenticateUser = (req, res, next) => {
   if (!token) throw new UnauthenticatedError("authentication invalid");
 
   try {
-    const { userId, role, companyId } = verifyJWT(token);
+    const {
+      userId,
+      role,
+      canonicalRole,
+      permissions,
+      scope,
+      companyId,
+    } = verifyJWT(token);
+    const resolvedCanonical = normalizeRole(canonicalRole || role);
     const requestedHeaderCompany = req.headers["x-company-id"];
     req.user = {
       userId,
       role,
+      canonicalRole: resolvedCanonical || role,
+      permissions: Array.isArray(permissions) ? permissions : [],
+      scope: scope && typeof scope === "object" ? scope : {},
       companyId:
-        role === "Recruiter" && requestedHeaderCompany
+        resolvedCanonical === "Recruiter / Company HR" && requestedHeaderCompany
           ? String(requestedHeaderCompany)
           : companyId || null,
     };
@@ -34,10 +50,40 @@ export const authenticateUser = (req, res, next) => {
 
 export const authorizePermissions = (...roles) => {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user || !isRoleAllowed(req.user.canonicalRole || req.user.role, roles)) {
       throw new UnauthorizedError("Unauthorized to access this route");
     }
     next();
+  };
+};
+
+export const requireModulePermissions = (...requiredPermissions) => {
+  return (req, _res, next) => {
+    if (!req.user) {
+      throw new UnauthenticatedError("authentication invalid");
+    }
+    const canonical = normalizeRole(req.user.canonicalRole || req.user.role);
+    if (canonical === "Super Admin") {
+      return next();
+    }
+    if (!hasAllPermissions(req.user.permissions || [], requiredPermissions)) {
+      throw new UnauthorizedError(
+        `Missing required permission(s): ${requiredPermissions.join(", ")}`,
+      );
+    }
+    return next();
+  };
+};
+
+export const requireScopedAccess = (resolveResource) => {
+  return async (req, _res, next) => {
+    if (!req.user) {
+      throw new UnauthenticatedError("authentication invalid");
+    }
+    const resource =
+      typeof resolveResource === "function" ? await resolveResource(req) : resolveResource || {};
+    enforceResourceScope(req.user, resource);
+    return next();
   };
 };
 
@@ -123,25 +169,91 @@ export const enhancedAuthenticateUser = (req, res, next) => {
   }
 };
 
-export const requireStudentSubscription = async (req, res, next) => {
-  if (req.user && req.user.role === "Student") {
-    try {
-      const now = new Date();
-      const payment = await tbl_payment.findOne({
-        user_id: req.user.userId,
-        status: "Paid",
-        expires_at: { $gt: now },
-      });
+export const requireAuthentication = authenticateUser;
+export const requireRole = authorizePermissions;
+export const requirePermission = requireModulePermissions;
 
-      if (!payment) {
+export const requireCollegeScope = (resolveResource) =>
+  requireScopedAccess(async (req) => {
+    const res = typeof resolveResource === "function" ? await resolveResource(req) : resolveResource || {};
+    return { collegeId: res.collegeId || req.params?.collegeId || req.body?.college_id || req.query?.college_id || null };
+  });
+
+export const requireUniversityScope = (resolveResource) =>
+  requireScopedAccess(async (req) => {
+    const res = typeof resolveResource === "function" ? await resolveResource(req) : resolveResource || {};
+    return { universityId: res.universityId || req.params?.universityId || req.body?.university_id || req.query?.university_id || null };
+  });
+
+export const requireDepartmentScope = (resolveResource) =>
+  requireScopedAccess(async (req) => {
+    const res = typeof resolveResource === "function" ? await resolveResource(req) : resolveResource || {};
+    return { departmentId: res.departmentId || req.params?.departmentId || req.body?.department_id || req.query?.department_id || null };
+  });
+
+export const requireAssignmentOwnership = (resolveResource) =>
+  requireScopedAccess(async (req) => {
+    const res = typeof resolveResource === "function" ? await resolveResource(req) : resolveResource || {};
+    return {
+      examId: res.examId || req.params?.examId || null,
+      interviewId: res.interviewId || req.params?.interviewId || null,
+      studentId: res.studentId || req.params?.studentId || null,
+    };
+  });
+
+/**
+ * Reusable subscription enforcement middleware.
+ * - Exempts authorized management roles (default: Admin + preparation staff roles).
+ * - Denies unauthorized non-Student roles instead of silently bypassing.
+ * - Verifies active, non-expired Paid student subscription and optional plan feature flag.
+ */
+export const requireSubscriptionFeature = (
+  requiredFeature = null,
+  { exemptRoles = ["Admin", "Super Admin", "Academic & Training Coordinator", "College Admin", "TPO / Placement Officer", "Evaluator & Mentor"] } = {},
+) => {
+  const normalizedExempt = new Set(exemptRoles.map(normalizeRole).filter(Boolean));
+  return async (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ msg: "authentication invalid" });
+    }
+    const canonicalUserRole = normalizeRole(req.user.canonicalRole || req.user.role);
+    if (normalizedExempt.has(canonicalUserRole) || exemptRoles.includes(req.user.role)) {
+      return next();
+    }
+    if (canonicalUserRole !== "Student") {
+      return res.status(403).json({
+        msg: "Unauthorized role for this subscription-protected resource.",
+        error: "forbidden_role",
+      });
+    }
+    try {
+      const check = await getActiveStudentSubscription(req.user.userId, { requiredFeature });
+      if (!check.active) {
         return res.status(403).json({
-          msg: "Access denied. Active subscription required to access the preparation section.",
-          requiresSubscription: true
+          msg:
+            check.reason === "feature_restricted"
+              ? "Your current subscription plan does not include this feature. Please upgrade."
+              : "Access denied. Active subscription required to access this feature.",
+          error: "payment_required",
+          requiresSubscription: true,
+          reason: check.reason,
         });
       }
+      req.subscription = check.payment;
+      return next();
     } catch (error) {
       return res.status(500).json({ error: error.message });
     }
-  }
-  next();
+  };
 };
+
+export const requireStudentSubscription = requireSubscriptionFeature("exam_preparation_enabled", {
+  exemptRoles: [
+    "Admin",
+    "Super Admin",
+    "Academic & Training Coordinator",
+    "College Admin",
+    "TPO / Placement Officer",
+    "Evaluator & Mentor",
+  ],
+});

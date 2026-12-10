@@ -61,6 +61,32 @@ const MockTestSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    release_answers: {
+      type: Boolean,
+      default: true,
+    },
+    release_results_at: {
+      type: Date,
+      default: null,
+    },
+    evaluation_mode: {
+      type: String,
+      enum: ["auto", "manual", "hybrid"],
+      default: "auto",
+    },
+    max_attempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    available_from: {
+      type: Date,
+      default: null,
+    },
+    available_until: {
+      type: Date,
+      default: null,
+    },
     difficulty: {
       type: String,
       enum: ["easy", "medium", "hard", "mixed"],

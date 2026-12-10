@@ -59,6 +59,9 @@ router
   .get(authorizePermissions("Student"), compareStudentOffersHandler)
   .post(authorizePermissions("Student"), compareStudentOffersHandler);
 router
+  .route("/student/my/joining")
+  .get(authorizePermissions("Student"), getStudentJoiningOverviewHandler);
+router
   .route("/student/my/:offerId")
   .get(authorizePermissions("Student"), getStudentOfferDetailHandler);
 
@@ -76,9 +79,15 @@ router
 router
   .route("/joining-status/dashboard")
   .get(authorizePermissions(...OFFER_MANAGER_ROLES), listJoiningDashboardHandler);
+
+// S8-03: Offer Letter static routes (must be before /:offerId)
 router
-  .route("/student/my/joining")
-  .get(authorizePermissions("Student"), getStudentJoiningOverviewHandler);
+  .route("/letter-templates")
+  .get(authorizePermissions(...OFFER_MANAGER_ROLES), listOfferLetterTemplatesHandler)
+  .post(authorizePermissions(...OFFER_MANAGER_ROLES), createOfferLetterTemplateHandler);
+router
+  .route("/letters/:letterId/download")
+  .get(authorizePermissions(...OFFER_MANAGER_ROLES, "Student"), downloadOfferLetterHandler);
 
 router
   .route("/:offerId")
@@ -97,10 +106,6 @@ router
   .patch(authorizePermissions(...OFFER_MANAGER_ROLES), reorderOfferPackageHandler);
 
 // S8-03: Offer Letter routes
-router
-  .route("/letter-templates")
-  .get(authorizePermissions(...OFFER_MANAGER_ROLES), listOfferLetterTemplatesHandler)
-  .post(authorizePermissions(...OFFER_MANAGER_ROLES), createOfferLetterTemplateHandler);
 router
   .route("/:offerId/letter")
   .get(authorizePermissions(...OFFER_MANAGER_ROLES, "Student"), getOfferLetterHandler);
@@ -128,9 +133,6 @@ router
 router
   .route("/:offerId/letter/withdraw")
   .post(authorizePermissions(...OFFER_MANAGER_ROLES), withdrawOfferLetterHandler);
-router
-  .route("/letters/:letterId/download")
-  .get(authorizePermissions(...OFFER_MANAGER_ROLES, "Student"), downloadOfferLetterHandler);
 
 // S8-04: Authoritative Offer Accept / Decline / Response routes
 router

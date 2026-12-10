@@ -18,6 +18,8 @@ import { setupUploads } from "./config/uploads.js";
 
 // Middleware
 import errorHandlerMiddleware from "./middleware/errorHandlerMiddleware.js";
+import requestContextMiddleware from "./middleware/requestContextMiddleware.js";
+import logger from "./utils/logger.js";
 import mongoSanitize from "express-mongo-sanitize";
 import { sanitizeInput } from "./middleware/validationMiddleware.js";
 import { cleanupUploadOnError } from "./middleware/fileUploadMiddleware.js";
@@ -25,6 +27,12 @@ import { requireIdempotency } from "./modules/idempotency/idempotencyMiddleware.
 
 // Routers
 import JobRouter from "./modules/job/job.route.js";
+import OfferRouter from "./modules/offer/offer.route.js";
+import OfferHistoryRouter from "./modules/offer/offerHistory.route.js";
+import StudentOfferRouter from "./modules/offer/studentOffer.route.js";
+import PlacementRecordRouter from "./modules/offer/placementRecord.route.js";
+import DreamCompanyPolicyRouter from "./modules/offer/dreamCompanyPolicy.route.js";
+import PlacementAnalyticsRouter from "./modules/analytics/placementAnalytics.route.js";
 import PlacementDriveRouter from "./modules/placementDrive/placementDrive.route.js";
 import NotificationRouter from "./modules/notifications/notification.route.js";
 import StatsRouter from "./modules/dashboard/dashboard.route.js";
@@ -101,6 +109,7 @@ import ResumeVersionsRouter from "./modules/resumeVersions/resumeVersion.route.j
 import DocumentsRouter from "./modules/documents/document.route.js";
 import ProfileCompletenessRouter from "./modules/profileCompleteness/profileCompleteness.route.js";
 import ProfilePolicyRouter from "./modules/profilePolicy/profilePolicy.route.js";
+import RbacRouter, { rbacPublicRouter } from "./rbac/rbac.route.js";
 
 import { authenticateUser, requireStudentSubscription } from "./middleware/authMiddleware.js";
 import { uploadProfileImage, validateUploadedFile } from "./middleware/fileUploadMiddleware.js";
@@ -160,7 +169,8 @@ cloudinary.config({
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(__dirname, "..");
 
-// Security middleware
+// Security & correlation middleware
+app.use(requestContextMiddleware);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(mongoSanitize());
 app.use(
@@ -201,14 +211,25 @@ app.get("/api/test", (req, res) => {
 
 // Certificate Transparency report endpoint
 app.post("/api/ct-report", (req, res) => {
-  console.log("CT Report received:", req.body);
-  res.status(200).json({ received: true });
+  logger.info({
+    module: "securityReports",
+    requestId: req.requestId,
+    message: "CT Report received",
+    context: { body: req.body },
+  });
+  res.status(200).json({ received: true, requestId: req.requestId });
 });
 
 // Content Security Policy violation report endpoint
 app.post("/api/csp-report", (req, res) => {
-  console.log("CSP Violation:", req.body);
-  res.status(200).json({ received: true });
+  logger.warn({
+    module: "securityReports",
+    requestId: req.requestId,
+    errorCode: "CSP_VIOLATION",
+    message: "CSP Violation received",
+    context: { body: req.body },
+  });
+  res.status(200).json({ received: true, requestId: req.requestId });
 });
 
 // Mount Routes directly
@@ -271,6 +292,12 @@ app.use("/api/recruiter-invitations", RecruiterInvitationRouter);
 app.use("/api/reminders", authenticateUser, CompanyReminderRouter);
 app.use("/api/hiring-history", authenticateUser, CompanyHiringHistoryRouter);
 app.use("/api/application", authenticateUser, ApplicationRouter);
+app.use("/api/offers", authenticateUser, OfferRouter);
+app.use("/api/offer-history", authenticateUser, OfferHistoryRouter);
+app.use("/api/student/offers", authenticateUser, StudentOfferRouter);
+app.use("/api/placements", authenticateUser, PlacementRecordRouter);
+app.use("/api/placement-policy", authenticateUser, DreamCompanyPolicyRouter);
+app.use("/api/analytics", authenticateUser, PlacementAnalyticsRouter);
 app.use("/api/college", CollegeRouter);
 app.use("/api/branch", authenticateUser, BranchRouter);
 app.use("/api/degree", authenticateUser, DegreeRouter);
@@ -292,6 +319,8 @@ app.use("/api/auth", authRouter);
 app.use("/api/login", LoginRouter);
 app.use("/api/logout", LoginRouter);
 app.use("/api/users", authenticateUser, userRouter);
+app.use("/api/rbac", rbacPublicRouter);
+app.use("/api/rbac", authenticateUser, RbacRouter);
 
 
 

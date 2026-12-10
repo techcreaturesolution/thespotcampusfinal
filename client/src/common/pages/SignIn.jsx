@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiMail, FiLock, FiEye, FiEyeOff, FiArrowLeft, FiUser, FiBriefcase, FiUsers, FiShield } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
@@ -7,6 +7,7 @@ import SEO from "../components/SEO";
 
 const SignIn = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -17,7 +18,13 @@ const SignIn = () => {
     try {
       await customFetch.post("/login", formData);
       toast.success("Login successful!");
-      navigate("/dashboard");
+      const params = new URLSearchParams(location.search);
+      const redirect = params.get("redirect");
+      const safeTarget =
+        redirect && redirect.startsWith("/dashboard") && !redirect.startsWith("//")
+          ? redirect
+          : "/dashboard";
+      navigate(safeTarget);
     } catch (error) {
       toast.error(error?.response?.data?.msg || "Login failed");
     } finally {

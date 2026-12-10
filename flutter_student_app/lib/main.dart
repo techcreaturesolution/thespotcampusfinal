@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/auth_service.dart';
 import 'services/api_service.dart';
+import 'services/advanced_practice_service.dart';
 import 'services/academic_profile_service.dart';
 import 'services/technical_skills_service.dart';
 import 'services/projects_service.dart';
@@ -38,6 +39,16 @@ import 'screens/preparation/daily_challenge_screen.dart';
 import 'screens/preparation/performance_screen.dart';
 import 'screens/preparation/reading_material_screen.dart';
 import 'screens/preparation/previous_papers_screen.dart';
+import 'screens/preparation/practice_hub_screen.dart';
+import 'screens/preparation/test_series_screen.dart';
+import 'screens/preparation/scheduled_tests_screen.dart';
+import 'screens/preparation/company_mocks_screen.dart';
+import 'screens/preparation/mock_campaigns_screen.dart';
+import 'screens/preparation/section_performance_screen.dart';
+import 'screens/preparation/assignments_screen.dart';
+import 'screens/preparation/improvement_reports_screen.dart';
+import 'screens/preparation/practice_history_screen.dart';
+import 'screens/preparation/test_notifications_screen.dart';
 import 'screens/preparation/take_test_screen.dart';
 import 'screens/preparation/test_result_screen.dart';
 import 'screens/preparation/practice_screen.dart';
@@ -60,6 +71,9 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthService()),
         Provider(create: (_) => ApiService()),
+        ProxyProvider<ApiService, AdvancedPracticeService>(
+          update: (_, api, __) => AdvancedPracticeService(api),
+        ),
         ChangeNotifierProvider(
           create: (context) => AcademicProfileService(context.read<ApiService>()),
         ),
@@ -172,6 +186,16 @@ class SpotCampusApp extends StatelessWidget {
         '/preparation/performance': (context) => const PerformanceScreen(),
         '/preparation/reading': (context) => const ReadingMaterialScreen(),
         '/preparation/previous-papers': (context) => const PreviousPapersScreen(),
+        '/preparation/practice-dashboard': (context) => const PracticeHubScreen(),
+        '/preparation/test-series': (context) => const TestSeriesScreen(),
+        '/preparation/scheduled-tests': (context) => const ScheduledTestsScreen(),
+        '/preparation/company-mocks': (context) => const CompanyMocksScreen(),
+        '/preparation/mock-campaigns': (context) => const MockCampaignsScreen(),
+        '/preparation/section-performance': (context) => const SectionPerformanceScreen(),
+        '/preparation/assignments': (context) => const AssignmentsScreen(),
+        '/preparation/improvement-reports': (context) => const ImprovementReportsScreen(),
+        '/preparation/practice-history': (context) => const PracticeHistoryScreen(),
+        '/preparation/test-notifications': (context) => const TestNotificationsScreen(),
         '/resume': (context) => const ResumeBuilderScreen(),
         '/resume-preview': (context) => const ResumePreviewScreen(),
         '/bookmarks': (context) => const BookmarksScreen(),

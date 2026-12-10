@@ -9,6 +9,8 @@ import tbl_user from "./user.model.js";
 import tbl_company_recruiter from "../companyRecruiters/companyRecruiter.model.js";
 import { comparePassword } from "../../utils/passwordUtils.js";
 import { createJWT } from "../../utils/tokenUtils.js";
+import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
+import { extractUserPermissions, extractUserScope } from "../../rbac/rbac.service.js";
 
 export const login = async (req, res) => {
   try {
@@ -122,7 +124,7 @@ export const login = async (req, res) => {
     let extraJwtPayload = {};
     let recruiterMemberships = [];
 
-    // 6. Search in canonical platform user identity (Recruiters)
+    // 6. Search in canonical platform user identity (Recruiters, Evaluators, Mentors, Coordinators)
     if (!user) {
       const normalizedEmail = String(email || "").trim().toLowerCase();
       user = await tbl_user.findOne({ normalized_email: normalizedEmail }).select("+password");
@@ -130,7 +132,7 @@ export const login = async (req, res) => {
         if (user.is_active === false || user.status !== "Active") {
           return res.status(StatusCodes.UNAUTHORIZED).json({ msg: "Your account is inactive or suspended." });
         }
-        detectedRole = "Recruiter";
+        detectedRole = user.canonical_role || user.role || "Recruiter";
         userPassword = user.password;
       }
     }
@@ -148,7 +150,11 @@ export const login = async (req, res) => {
         .json({ msg: "Invalid credentials" });
     }
 
-    if (detectedRole === "Recruiter") {
+    const canonicalRole = normalizeRole(detectedRole) || detectedRole;
+    const permissions = extractUserPermissions(user, detectedRole);
+    const scope = extractUserScope(user, detectedRole);
+
+    if (canonicalRole === CANONICAL_ROLES.RECRUITER_COMPANY_HR && detectedRole === "Recruiter") {
       const associations = await tbl_company_recruiter
         .find({ user_id: user._id, status: "ACTIVE", is_deleted: { $ne: true } })
         .populate("company_id", "company_name lifecycle_status company_verified is_deleted")
@@ -178,7 +184,14 @@ export const login = async (req, res) => {
       }
     }
 
-    const token = createJWT({ userId: user._id, role: detectedRole, ...extraJwtPayload });
+    const token = createJWT({
+      userId: user._id,
+      role: detectedRole,
+      canonicalRole,
+      permissions,
+      scope,
+      ...extraJwtPayload,
+    });
     const oneDay = 1000 * 60 * 60 * 24;
 
     const isSecure = req.secure || req.headers["x-forwarded-proto"] === "https" || process.env.NODE_ENV === "production";
@@ -196,6 +209,9 @@ export const login = async (req, res) => {
       token,
       user,
       role: detectedRole,
+      canonicalRole,
+      permissions,
+      scope,
       ...(recruiterMemberships.length > 0 ? { recruiterMemberships } : {}),
     });
   } catch (error) {
@@ -221,29 +237,27 @@ export const logout = (req, res) => {
 export const getCurrentUser = async (req, res) => {
   try {
     const { userId, role } = req.user;
+    const canonicalRole = normalizeRole(req.user.canonicalRole || role) || role;
     let user;
 
-    switch (role) {
-      case "Admin":
+    switch (canonicalRole) {
+      case CANONICAL_ROLES.SUPER_ADMIN:
         user = await tbl_admin.findById(userId);
         break;
-      case "Student":
+      case CANONICAL_ROLES.STUDENT:
         user = await tbl_student.findById(userId)
           .populate("college_id")
           .populate("university_id")
           .populate("degree_id")
           .populate("branch_id");
         break;
-      case "Company":
-        user = await tbl_company.findById(userId);
-        break;
-      case "College":
+      case CANONICAL_ROLES.COLLEGE_ADMIN:
         user = await tbl_college.findById(userId).populate("college_university_id");
         break;
-      case "University":
+      case CANONICAL_ROLES.UNIVERSITY_ADMIN:
         user = await tbl_university.findById(userId);
         break;
-      case "TPO":
+      case CANONICAL_ROLES.TPO_PLACEMENT_OFFICER:
         user = await tbl_tpo.findById(userId)
           .populate({
             path: "tpo_college_id",
@@ -251,7 +265,11 @@ export const getCurrentUser = async (req, res) => {
           })
           .populate("tpo_degree_id");
         break;
-      case "Recruiter": {
+      case CANONICAL_ROLES.RECRUITER_COMPANY_HR: {
+        if (role === "Company") {
+          user = await tbl_company.findById(userId);
+          break;
+        }
         user = await tbl_user.findById(userId);
         if (user) {
           const memberships = await tbl_company_recruiter
@@ -284,12 +302,20 @@ export const getCurrentUser = async (req, res) => {
           return res.status(StatusCodes.OK).json({
             user,
             role,
+            canonicalRole,
+            permissions: extractUserPermissions(user, role),
+            scope: extractUserScope(user),
             activeCompanyId,
             recruiterMemberships: activeMemberships,
           });
         }
         break;
       }
+      case CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR:
+      case CANONICAL_ROLES.ACADEMIC_TRAINING_COORDINATOR:
+      case CANONICAL_ROLES.EVALUATOR_MENTOR:
+        user = await tbl_user.findById(userId);
+        break;
       default:
         return res
           .status(StatusCodes.BAD_REQUEST)
@@ -302,7 +328,9 @@ export const getCurrentUser = async (req, res) => {
         .json({ msg: "User not found" });
     }
 
-    res.status(StatusCodes.OK).json({ user, role });
+    const permissions = extractUserPermissions(user, role);
+    const scope = extractUserScope(user);
+    res.status(StatusCodes.OK).json({ user, role, canonicalRole, permissions, scope });
   } catch (error) {
     res
       .status(StatusCodes.INTERNAL_SERVER_ERROR)

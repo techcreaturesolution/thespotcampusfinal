@@ -76,7 +76,7 @@ function matchesJobScope(policyScope, employmentType) {
   return true;
 }
 
-async function authorizePolicyManager(actor, { instituteId } = {}) {
+async function authorizePolicyManager(actor, { instituteId, allowAdminAll = false } = {}) {
   if (!actor || !actor.userId) {
     throw httpError(401, "Authentication required");
   }
@@ -86,6 +86,9 @@ async function authorizePolicyManager(actor, { instituteId } = {}) {
   const scope = await authorizeOfferActor(actor, { instituteId });
   const resolvedInstituteId = scope.instituteId || instituteId || null;
   if (!resolvedInstituteId) {
+    if (allowAdminAll && scope.scopeType === "ADMIN") {
+      return null;
+    }
     throw httpError(400, "institute_id is required");
   }
   return toObjectId(resolvedInstituteId, "institute_id");
@@ -178,8 +181,10 @@ function normalizeRules(raw = {}, existing = {}) {
 export async function listPolicies(query = {}, actor = {}) {
   const instituteId = await authorizePolicyManager(actor, {
     instituteId: query.institute_id || query.instituteId,
+    allowAdminAll: true,
   });
-  const filter = { institute_id: instituteId };
+  const filter = {};
+  if (instituteId) filter.institute_id = instituteId;
   if (query.status) filter.status = String(query.status).trim().toUpperCase();
   const items = await resolveQuery(tbl_dream_company_policy.find(filter));
   return { items };
@@ -377,8 +382,10 @@ export async function deactivatePolicy(policyId, actor = {}) {
 export async function listDreamCompanies(query = {}, actor = {}) {
   const instituteId = await authorizePolicyManager(actor, {
     instituteId: query.institute_id || query.instituteId,
+    allowAdminAll: true,
   });
-  const filter = { institute_id: instituteId, active: true };
+  const filter = { active: true };
+  if (instituteId) filter.institute_id = instituteId;
   if (query.policy_id) filter.policy_id = toObjectId(query.policy_id, "policy_id");
   const items = await resolveQuery(tbl_dream_company_entry.find(filter));
   return { items };
@@ -975,14 +982,16 @@ export async function getStudentEvaluationsHistory(studentId, actor = {}) {
 export async function getDreamPolicyReport(query = {}, actor = {}) {
   const instituteId = await authorizePolicyManager(actor, {
     instituteId: query.institute_id || query.instituteId,
+    allowAdminAll: true,
   });
 
+  const scopeFilter = instituteId ? { institute_id: instituteId } : {};
   const [policies, entries, offers, joiningRecords, evaluations] = await Promise.all([
-    resolveQuery(tbl_dream_company_policy.find({ institute_id: instituteId })),
-    resolveQuery(tbl_dream_company_entry.find({ institute_id: instituteId, active: true })),
-    resolveQuery(tbl_offer.find({ institute_id: instituteId })),
-    resolveQuery(tbl_joining_status.find({ institute_id: instituteId })),
-    resolveQuery(tbl_dream_policy_evaluation.find({ institute_id: instituteId })),
+    resolveQuery(tbl_dream_company_policy.find(scopeFilter)),
+    resolveQuery(tbl_dream_company_entry.find({ ...scopeFilter, active: true })),
+    resolveQuery(tbl_offer.find(scopeFilter)),
+    resolveQuery(tbl_joining_status.find(scopeFilter)),
+    resolveQuery(tbl_dream_policy_evaluation.find(scopeFilter)),
   ]);
 
   const activePolicy =

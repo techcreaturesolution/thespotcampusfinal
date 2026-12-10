@@ -13,14 +13,20 @@ class _TestResultScreenState extends State<TestResultScreen> {
   Map<String, dynamic>? _result;
   List<dynamic> _questions = [];
   bool _isLoading = true;
+  bool _initialized = false;
+  bool _isUnified = false;
+  bool _answersReleased = true;
   String _title = 'Test Result';
   bool _showDetails = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
     final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>? ?? {};
     final attemptId = args['attemptId'] as String?;
+    _isUnified = args['unified'] == true;
     if (args['mockTestTitle'] != null) {
       _title = args['mockTestTitle'];
     }
@@ -34,11 +40,15 @@ class _TestResultScreenState extends State<TestResultScreen> {
   Future<void> _fetchResult(String attemptId) async {
     try {
       final api = Provider.of<ApiService>(context, listen: false);
-      final data = await api.get('/preparation/mock-tests/result/$attemptId');
+      final data = _isUnified
+          ? await api.get('/student/assessments/attempts/$attemptId/result')
+          : await api.get('/preparation/mock-tests/result/$attemptId');
       if (mounted) {
+        final payload = _isUnified && data['result'] is Map ? data['result'] as Map<String, dynamic> : data;
         setState(() {
-          _result = data['attempt'];
-          _questions = data['questions'] ?? [];
+          _result = payload['attempt'] as Map<String, dynamic>? ?? payload;
+          _questions = (payload['questions'] as List?) ?? [];
+          _answersReleased = payload['answersReleased'] != false;
           _isLoading = false;
         });
       }
@@ -205,29 +215,45 @@ class _TestResultScreenState extends State<TestResultScreen> {
             const SizedBox(height: 32),
 
             // Toggle Details Review Button
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() => _showDetails = !_showDetails),
-                icon: Icon(_showDetails ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
-                label: Text(
-                  _showDetails ? 'Hide Detailed Solutions Review' : 'Show Detailed Solutions Review',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            if (_result!['evaluation_status'] == 'pending')
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  foregroundColor: const Color(0xFF3B82F6),
-                  side: const BorderSide(color: Color(0xFFBFDBFE), width: 1.5),
-                  backgroundColor: const Color(0xFFEFF6FF),
-                  elevation: 0,
+                child: const Text(
+                  'Evaluation pending. Official scores and answer keys will appear once released.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                ),
+              )
+            else if (_answersReleased)
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => _showDetails = !_showDetails),
+                  icon: Icon(_showDetails ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+                  label: Text(
+                    _showDetails ? 'Hide Detailed Solutions Review' : 'Show Detailed Solutions Review',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    foregroundColor: const Color(0xFF3B82F6),
+                    side: const BorderSide(color: Color(0xFFBFDBFE), width: 1.5),
+                    backgroundColor: const Color(0xFFEFF6FF),
+                    elevation: 0,
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 24),
 
             // Detailed Solutions Review List
-            if (_showDetails && _questions.isNotEmpty) ...[
+            if (_answersReleased && _showDetails && _questions.isNotEmpty) ...[
               const SizedBox(height: 8),
               ...List.generate(_result!['answers']?.length ?? 0, (i) {
                 final a = _result!['answers'][i];

@@ -7,6 +7,8 @@ import {
 import { ToastContainer } from "react-toastify";
 import Loading from "./common/components/Loading";
 import RoleGuard from "./common/components/RoleGuard";
+import UnauthorizedPage from "./common/pages/UnauthorizedPage";
+import ForbiddenPage from "./common/pages/ForbiddenPage";
 
 // Common / base components
 const Landing = lazy(() => import("./common/pages/Landing"));
@@ -41,6 +43,11 @@ const AdminManageSubjects = lazy(() => import("./admin/pages/preparation/ManageS
 const AdminManageQuestions = lazy(() => import("./admin/pages/preparation/ManageQuestions"));
 const AdminManageMockTests = lazy(() => import("./admin/pages/preparation/ManageMockTests"));
 const AdminManagePdfs = lazy(() => import("./admin/pages/preparation/ManagePdfs"));
+const RolePermissionsManager = lazy(() => import("./admin/pages/RolePermissionsManager"));
+const AcceptRbacInvite = lazy(() => import("./common/pages/AcceptRbacInvite"));
+const AcademicCoordinatorDashboard = lazy(() => import("./common/pages/AcademicCoordinatorDashboard"));
+const EvaluatorMentorDashboard = lazy(() => import("./common/pages/EvaluatorMentorDashboard"));
+const DepartmentCoordinatorDashboard = lazy(() => import("./common/pages/DepartmentCoordinatorDashboard"));
 
 // Student Pages
 const StudentJobFinder = lazy(() => import("./student/pages/JobFinder"));
@@ -211,8 +218,20 @@ const router = createBrowserRouter([
     element: <AcceptRecruiterInvite />,
   },
   {
+    path: "/accept-rbac-invite/:token",
+    element: <AcceptRbacInvite />,
+  },
+  {
     path: "/view-pdf",
     element: <ViewPdf />,
+  },
+  {
+    path: "/unauthorized",
+    element: <UnauthorizedPage />,
+  },
+  {
+    path: "/forbidden",
+    element: <ForbiddenPage />,
   },
   {
     path: "/dashboard",
@@ -235,34 +254,38 @@ const router = createBrowserRouter([
       { path: "admin/manage-tpo", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageTpo /></RoleGuard> },
       { path: "admin/placement-drives", element: <RoleGuard allowedRoles={["Admin"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "admin/manage-recruitment-plans", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageRecruitmentPlans /></RoleGuard> },
-      { path: "admin/preparation/subjects", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageSubjects /></RoleGuard> },
-      { path: "admin/preparation/questions", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageQuestions /></RoleGuard> },
-      { path: "admin/preparation/mock-tests", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageMockTests /></RoleGuard> },
-      { path: "admin/preparation/pdfs", element: <RoleGuard allowedRoles={["Admin"]}><AdminManagePdfs /></RoleGuard> },
+      { path: "admin/preparation/subjects", element: <RoleGuard allowedRoles={["Admin", "Academic & Training Coordinator"]}><AdminManageSubjects /></RoleGuard> },
+      { path: "admin/preparation/questions", element: <RoleGuard allowedRoles={["Admin", "Academic & Training Coordinator"]}><AdminManageQuestions /></RoleGuard> },
+      { path: "admin/preparation/mock-tests", element: <RoleGuard allowedRoles={["Admin", "Academic & Training Coordinator"]}><AdminManageMockTests /></RoleGuard> },
+      { path: "admin/preparation/pdfs", element: <RoleGuard allowedRoles={["Admin", "Academic & Training Coordinator"]}><AdminManagePdfs /></RoleGuard> },
       { path: "admin/contact-list", element: <RoleGuard allowedRoles={["Admin"]}><AdminContactList /></RoleGuard> },
       { path: "admin/manage-cv-templates", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageCvTemplates /></RoleGuard> },
       { path: "admin/reports", element: <RoleGuard allowedRoles={["Admin"]}><AdminReport /></RoleGuard> },
       { path: "admin/transactions", element: <RoleGuard allowedRoles={["Admin"]}><AdminAllTransactions /></RoleGuard> },
+      { path: "admin/role-permissions", element: <RoleGuard allowedRoles={["Super Admin", "University Admin", "College Admin", "TPO / Placement Officer"]}><RolePermissionsManager /></RoleGuard> },
       { path: "admin/profile", element: <RoleGuard allowedRoles={["Admin"]}><Profile /></RoleGuard> },
+      { path: "academic-coordinator", element: <RoleGuard allowedRoles={["Academic & Training Coordinator", "Super Admin", "College Admin", "TPO / Placement Officer"]}><AcademicCoordinatorDashboard /></RoleGuard> },
+      { path: "evaluator-mentor", element: <RoleGuard allowedRoles={["Evaluator & Mentor", "Super Admin"]}><EvaluatorMentorDashboard /></RoleGuard> },
+      { path: "department-coordinator", element: <RoleGuard allowedRoles={["Department Placement Coordinator", "Super Admin", "College Admin", "TPO / Placement Officer"]}><DepartmentCoordinatorDashboard /></RoleGuard> },
 
       // Student Pages
-      { path: "student/job-finder", element: <StudentJobFinder /> },
-      { path: "student/opening-list", element: <StudentOpeningList /> },
+      { path: "student/job-finder", element: <RoleGuard allowedRoles={["Student"]}><StudentJobFinder /></RoleGuard> },
+      { path: "student/opening-list", element: <RoleGuard allowedRoles={["Student"]}><StudentOpeningList /></RoleGuard> },
       { path: "student/placement-drives", element: <RoleGuard allowedRoles={["Student"]}><PlacementDrivesPage /></RoleGuard> },
-      { path: "student/apply-list", element: <StudentApplyList /> },
-      { path: "student/exam-paper/:id", element: <StudentExamPaper /> },
-      { path: "student/aptitude/:examId", element: <StudentAptitudeTest /> },
-      { path: "student/mcq/:examId", element: <StudentAptitudeTest /> },
-      { path: "student/coding/:examId", element: <StudentCodingTest /> },
-      { path: "student/gd/:examId", element: <StudentGdRound /> },
-      { path: "student/technical-interview/:examId", element: <StudentTechnicalInterview /> },
-      { path: "student/hr-interview/:examId", element: <StudentTechnicalInterview /> },
-      { path: "student/feedback/:sessionId", element: <StudentFeedbackView /> },
+      { path: "student/apply-list", element: <RoleGuard allowedRoles={["Student"]}><StudentApplyList /></RoleGuard> },
+      { path: "student/exam-paper/:id", element: <RoleGuard allowedRoles={["Student"]}><StudentExamPaper /></RoleGuard> },
+      { path: "student/aptitude/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentAptitudeTest /></RoleGuard> },
+      { path: "student/mcq/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentAptitudeTest /></RoleGuard> },
+      { path: "student/coding/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentCodingTest /></RoleGuard> },
+      { path: "student/gd/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentGdRound /></RoleGuard> },
+      { path: "student/technical-interview/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentTechnicalInterview /></RoleGuard> },
+      { path: "student/hr-interview/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentTechnicalInterview /></RoleGuard> },
+      { path: "student/feedback/:sessionId", element: <RoleGuard allowedRoles={["Student"]}><StudentFeedbackView /></RoleGuard> },
       { path: "interviews/:sessionId/scores", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><PanelScoreComparisonPage /></RoleGuard> },
       { path: "interviews/:sessionId/evaluate", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter", "Evaluator", "Faculty"]}><SessionEvaluationPage /></RoleGuard> },
       { path: "stages/:stageId/decisions", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><StageDecisionsPage /></RoleGuard> },
       { path: "stages/:stageId/advancement", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><StageAdvancementPage /></RoleGuard> },
-      { path: "applications/:applicationId/timeline", element: <ApplicationTimelinePage /> },
+      { path: "applications/:applicationId/timeline", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter", "Student"]}><ApplicationTimelinePage /></RoleGuard> },
       { path: "jobs/:id/eligibility", element: <RoleGuard allowedRoles={["TPO", "College", "Admin", "Company", "Recruiter"]}><JobEligibilityOperationsPage /></RoleGuard> },
       { path: "rounds/aptitude/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="APTITUDE" /></RoleGuard> },
       { path: "rounds/mcq/:examId?", element: <RoleGuard allowedRoles={["Admin", "TPO", "College", "Company", "Recruiter"]}><RoundExecutionHubPage fixedRoundType="MCQ" /></RoleGuard> },
@@ -307,35 +330,6 @@ const router = createBrowserRouter([
       { path: "student/preparation/mock-campaigns", element: <StudentMockCampaigns /> },
       { path: "student/preparation/section-performance", element: <StudentSectionPerformance /> },
       { path: "student/preparation/assignments", element: <StudentAssignments /> },
-      { path: "student/preparation/coding-library", element: <StudentCodingLibrary /> },
-      { path: "student/preparation/coding-library/:problemId", element: <StudentCodingProblemDetail /> },
-      { path: "student/preparation/training", element: <StudentTrainingDashboard /> },
-      { path: "student/preparation/readiness", element: <StudentReadinessDashboard /> },
-      { path: "student/readiness", element: <StudentReadinessDashboard /> },
-      { path: "student/career-assistant", element: <StudentCareerAssistant /> },
-      { path: "student/preparation/career-assistant", element: <StudentCareerAssistant /> },
-      { path: "student/resume-analysis", element: <StudentResumeAnalysis /> },
-      { path: "student/preparation/resume-analysis", element: <StudentResumeAnalysis /> },
-      { path: "student/missing-skills", element: <StudentMissingSkills /> },
-      { path: "student/preparation/missing-skills", element: <StudentMissingSkills /> },
-      { path: "student/mock-interview", element: <StudentMockInterview /> },
-      { path: "student/preparation/mock-interview", element: <StudentMockInterview /> },
-      { path: "student/career-recommendations", element: <StudentCareerRecommendations /> },
-      { path: "student/preparation/career-recommendations", element: <StudentCareerRecommendations /> },
-      { path: "student/performance-insights", element: <StudentPerformanceInsights /> },
-      { path: "student/preparation/performance-insights", element: <StudentPerformanceInsights /> },
-      { path: "student/ai-usage", element: <StudentAiUsage /> },
-      { path: "student/ai-history", element: <StudentAiHistory /> },
-      { path: "student/career-events", element: <StudentCareerEvents /> },
-      { path: "student/alumni", element: <AlumniDirectoryPage /> },
-      { path: "student/mentorship", element: <AlumniMentorshipPage /> },
-      { path: "tpo/placement-policies", element: <PlacementPolicyPage /> },
-      { path: "student/documents-vault", element: <DocumentManagementPage /> },
-      { path: "recruiter/portal", element: <RecruiterPortalPage /> },
-      { path: "recruiter/multi-institution", element: <MultiInstitutionCampaignsPage /> },
-      { path: "student/calendar-integrations", element: <CalendarIntegrationsPage /> },
-      { path: "admin/enterprise-api", element: <EnterpriseApiPage /> },
-      { path: "admin/enterprise-access", element: <EnterpriseAccessPage /> },
       { path: "student/preparation/practice-dashboard", element: <StudentPracticeDashboard /> },
       { path: "student/preparation/improvement-reports", element: <StudentImprovementReports /> },
       { path: "student/preparation/practice-history", element: <StudentPracticeHistory /> },
@@ -383,7 +377,12 @@ const router = createBrowserRouter([
       { path: "tpo/manage-student", element: <RoleGuard allowedRoles={["TPO"]}><TpoManageStudent /></RoleGuard> },
       { path: "tpo/applications", element: <RoleGuard allowedRoles={["TPO"]}><TpoApplications /></RoleGuard> },
       { path: "tpo/profile", element: <RoleGuard allowedRoles={["TPO"]}><Profile /></RoleGuard> },
+      { path: "*", element: <ErrorPage /> },
     ],
+  },
+  {
+    path: "*",
+    element: <ErrorPage />,
   },
 ]);
 

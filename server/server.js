@@ -16,6 +16,10 @@ import {
   startTrainingNotificationWorker,
   stopTrainingNotificationWorker,
 } from "./src/modules/notifications/trainingNotification.worker.js";
+import {
+  startAttemptExpiryWorker,
+  stopAttemptExpiryWorker,
+} from "./src/modules/preparation/mocktest/attemptExpiry.worker.js";
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
@@ -24,6 +28,7 @@ process.on('SIGINT', async () => {
     stopReminderWorker();
     stopTestNotificationWorker();
     stopTrainingNotificationWorker();
+    stopAttemptExpiryWorker();
     await mongoose.connection.close();
     console.log('✅ MongoDB connection closed');
     process.exit(0);
@@ -42,6 +47,7 @@ try {
     startReminderWorker({ intervalMs: 60000, deps: { io } });
     startTestNotificationWorker({ intervalMs: 60000 });
     startTrainingNotificationWorker({ intervalMs: Number(process.env.TRAINING_REMINDER_INTERVAL_MS || 60000) });
+    startAttemptExpiryWorker({ intervalMs: 30000 });
     console.log(`\n🚀 Server running on http://localhost:${port}`);
   });
 } catch (error) {

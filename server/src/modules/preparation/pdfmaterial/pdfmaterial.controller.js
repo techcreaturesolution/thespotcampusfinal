@@ -3,6 +3,19 @@ import StudentProgress from "../progress/studentprogress.model.js";
 import { StatusCodes } from "http-status-codes";
 import cloudinary from "cloudinary";
 import { promises as fs } from "fs";
+import mongoose from "mongoose";
+import { normalizeRole, CANONICAL_ROLES } from "../../../rbac/roleRegistry.js";
+import { enforceResourceScope } from "../../../rbac/rbac.service.js";
+import { recordAuditLog } from "../../audit/audit.service.js";
+
+function assertValidPdfUpload(file) {
+  if (!file) return;
+  const mime = String(file.mimetype || "").toLowerCase();
+  const name = String(file.originalname || "").toLowerCase();
+  if (mime && mime !== "application/pdf" && !name.endsWith(".pdf")) {
+    throw new Error("Only PDF files are allowed for study materials");
+  }
+}
 
 // Helper to parse page count from local PDF file binary stream
 const getPdfPageCount = async (filePath) => {
@@ -49,6 +62,7 @@ export const createPdfMaterial = async (req, res) => {
 
   if (req.file) {
     try {
+      assertValidPdfUpload(req.file);
       // Calculate file size in MB
       const stats = await fs.stat(req.file.path);
       file_size_mb = Math.round((stats.size / (1024 * 1024)) * 100) / 100;
@@ -81,6 +95,9 @@ export const createPdfMaterial = async (req, res) => {
     tags: tags ? (typeof tags === "string" ? tags.split(",").map((t) => t.trim()) : tags) : [],
     total_pages: pages,
     file_size_mb,
+    is_private: req.body.is_private === true || req.body.is_private === "true",
+    college_id: req.user?.scope?.collegeId || null,
+    created_by: req.user?.userId || null,
   });
   res.status(StatusCodes.CREATED).json({ pdf });
 };
@@ -95,18 +112,32 @@ export const getAllPdfMaterials = async (req, res) => {
   res.status(StatusCodes.OK).json({ pdfs });
 };
 
-// Admin: Update PDF
+// Admin / Coordinator: Update PDF
 export const updatePdfMaterial = async (req, res) => {
   const { id } = req.params;
-  const updateData = { ...req.body };
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Invalid PDF ID" });
+  }
 
   const existingPdf = await PdfMaterial.findById(id);
   if (!existingPdf) {
     return res.status(StatusCodes.NOT_FOUND).json({ msg: "PDF not found" });
   }
+  if (existingPdf.college_id) {
+    enforceResourceScope(req.user, { collegeId: existingPdf.college_id });
+  }
+
+  const allowedFields = ["title", "description", "category", "subject_id", "tags", "is_active", "is_private", "total_pages"];
+  const updateData = {};
+  for (const field of allowedFields) {
+    if (req.body && req.body[field] !== undefined) {
+      updateData[field] = req.body[field];
+    }
+  }
 
   if (req.file) {
     try {
+      assertValidPdfUpload(req.file);
       // Calculate file size in MB
       const stats = await fs.stat(req.file.path);
       updateData.file_size_mb = Math.round((stats.size / (1024 * 1024)) * 100) / 100;
@@ -149,14 +180,68 @@ export const updatePdfMaterial = async (req, res) => {
   res.status(StatusCodes.OK).json({ pdf });
 };
 
-// Admin: Delete PDF
+// Admin / Coordinator: Delete PDF
 export const deletePdfMaterial = async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Invalid PDF ID" });
+  }
+  const existingPdf = await PdfMaterial.findById(req.params.id);
+  if (!existingPdf) return res.status(StatusCodes.NOT_FOUND).json({ msg: "PDF not found" });
+  if (existingPdf.college_id) {
+    enforceResourceScope(req.user, { collegeId: existingPdf.college_id });
+  }
   const pdf = await PdfMaterial.findByIdAndDelete(req.params.id);
-  if (!pdf) return res.status(StatusCodes.NOT_FOUND).json({ msg: "PDF not found" });
-  if (pdf.file_public_id) {
+  if (pdf?.file_public_id) {
     try { await cloudinary.v2.uploader.destroy(pdf.file_public_id, { resource_type: "raw" }); } catch (e) {}
   }
   res.status(StatusCodes.OK).json({ msg: "PDF deleted" });
+};
+
+// Protected PDF Download with ownership/scope check and audit log
+export const getProtectedPdfDownload = async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Invalid PDF ID" });
+  }
+  const pdf = await PdfMaterial.findById(id).lean();
+  if (!pdf) {
+    return res.status(StatusCodes.NOT_FOUND).json({ msg: "PDF not found" });
+  }
+
+  const canonicalRole = normalizeRole(req.user?.canonicalRole || req.user?.role);
+  if (canonicalRole === CANONICAL_ROLES.STUDENT) {
+    if (!pdf.is_active) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Access denied: inactive material" });
+    }
+    if (pdf.is_private && pdf.college_id && req.user?.scope?.collegeId && String(pdf.college_id) !== String(req.user.scope.collegeId)) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Access denied: private college material" });
+    }
+  } else if (canonicalRole !== CANONICAL_ROLES.SUPER_ADMIN && pdf.college_id) {
+    enforceResourceScope(req.user, { collegeId: pdf.college_id });
+  }
+
+  await PdfMaterial.findByIdAndUpdate(id, { $inc: { download_count: 1 } });
+  recordAuditLog({
+    actorId: req.user?.userId,
+    actorRole: canonicalRole || req.user?.role,
+    targetUserId: req.user?.userId,
+    targetModel: "tbl_prep_pdfmaterial",
+    targetId: pdf._id,
+    instituteId: pdf.college_id || null,
+    action: "PDF_MATERIAL_DOWNLOAD",
+    relatedEntityType: "tbl_prep_pdfmaterial",
+    relatedEntityId: pdf._id,
+  }).catch(() => {});
+
+  return res.status(StatusCodes.OK).json({
+    pdf: {
+      _id: pdf._id,
+      title: pdf.title,
+      file_url: pdf.file_url,
+      total_pages: pdf.total_pages,
+      file_size_mb: pdf.file_size_mb,
+    },
+  });
 };
 
 // Student: Get active PDFs

@@ -1,7 +1,11 @@
 import { Router } from "express";
 const router = Router();
 import upload from "../../middleware/multerMiddleware.js";
-import { authenticateUser, authorizePermissions } from "../../middleware/authMiddleware.js";
+import {
+  authenticateUser,
+  authorizePermissions,
+  requireSubscriptionFeature,
+} from "../../middleware/authMiddleware.js";
 import {
   createTemplate,
   deleteTemplate,
@@ -11,10 +15,12 @@ import {
   downloadResumePdf,
 } from "./cvTemplate.controller.js";
 
+const requireCvSub = requireSubscriptionFeature("cv_builder_enabled", { exemptRoles: ["Admin"] });
+
 // Common/Student endpoints
 router.route("/").get(authenticateUser, getAllTemplates);
-router.route("/compile").post(authenticateUser, compileResumeWithAi);
-router.route("/download-pdf").get(authenticateUser, downloadResumePdf);
+router.route("/compile").post(authenticateUser, requireCvSub, compileResumeWithAi);
+router.route("/download-pdf").get(authenticateUser, requireCvSub, downloadResumePdf);
 
 // Admin endpoints
 router.route("/admin").post(authenticateUser, authorizePermissions("Admin"), upload.single("thumbnail"), createTemplate);

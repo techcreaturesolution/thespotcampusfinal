@@ -33,11 +33,26 @@ import { getTpoDashboardAnalytics } from "./tpoDashboard.service.js";
 import { getInstitutionalDashboardAnalytics } from "./institutionalDashboard.service.js";
 
 function buildActor(req) {
+  const canonical = req.user?.canonicalRole || req.user?.role || null;
+  let effectiveRole = req.user?.role || null;
+  if (canonical === "Super Admin") effectiveRole = "Admin";
+  else if (canonical === "TPO / Placement Officer") effectiveRole = "TPO";
+  else if (canonical === "College Admin") effectiveRole = "College";
+
   return {
     userId: req.user?.userId || req.user?.id || null,
-    role: req.user?.role || null,
-    instituteId: req.user?.instituteId || req.user?.institute_id || null,
-    collegeId: req.user?.collegeId || req.user?.college_id || null,
+    role: effectiveRole,
+    instituteId:
+      req.user?.instituteId ||
+      req.user?.institute_id ||
+      req.user?.scope?.instituteId ||
+      req.user?.scope?.collegeId ||
+      null,
+    collegeId:
+      req.user?.collegeId ||
+      req.user?.college_id ||
+      req.user?.scope?.collegeId ||
+      null,
   };
 }
 

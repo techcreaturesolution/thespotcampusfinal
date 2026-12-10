@@ -3,7 +3,13 @@ import tbl_job from "../job/job.model.js";
 import { RecruitmentSubscription } from "../subscription/subscription.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
-import generateMCQs, { generateFromJobDescription } from "../../utils/generateMCQs.js";
+import generateMCQs, {
+  AI_ERROR_CODES,
+  generateFromJobDescriptionResult,
+} from "../../utils/generateMCQs.js";
+import { EXAM_STATUS } from "../../utils/constants.js";
+import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
+import { recordAuditLog } from "../audit/audit.service.js";
 
 export const getAllExams = async (req, res) => {
   try {
@@ -82,23 +88,64 @@ Experience: ${job.job_exp || "Not specified"}
     const mediumCount = Math.round(((medium || 40) / 100) * totalQ);
     const easyCount = totalQ - hardCount - mediumCount;
 
-    const [hardQuestions, mediumQuestions, easyQuestions] = await Promise.all([
-      generateFromJobDescription(jobDescription, hardCount, "hard"),
-      generateFromJobDescription(jobDescription, mediumCount, "medium"),
-      generateFromJobDescription(jobDescription, easyCount, "easy"),
-    ]);
+    const actorContext = {
+      userId: req.user?.userId,
+      role: req.user?.role,
+      companyId: company_id,
+    };
 
-    const questions = [...hardQuestions, ...mediumQuestions, ...easyQuestions];
+    const batchSpecs = [
+      { count: hardCount, difficulty: "hard" },
+      { count: mediumCount, difficulty: "medium" },
+      { count: easyCount, difficulty: "easy" },
+    ].filter((b) => b.count > 0);
+
+    const batchResults = await Promise.all(
+      batchSpecs.map((b) =>
+        generateFromJobDescriptionResult(jobDescription, b.count, b.difficulty, { actor: actorContext }),
+      ),
+    );
+
+    const failedBatch = batchResults.find((r) => !r.success);
+    if (failedBatch) {
+      const httpStatus =
+        failedBatch.errorCode === AI_ERROR_CODES.INVALID_PROMPT
+          ? StatusCodes.BAD_REQUEST
+          : failedBatch.errorCode === AI_ERROR_CODES.RATE_LIMITED
+            ? StatusCodes.TOO_MANY_REQUESTS
+            : StatusCodes.BAD_GATEWAY;
+      return res.status(httpStatus).json({
+        success: false,
+        provider: failedBatch.provider,
+        generationStatus: "failed",
+        generatedQuestions: [],
+        errorCode: failedBatch.errorCode,
+        userSafeMessage: failedBatch.userSafeMessage,
+        requestId: failedBatch.requestId,
+        message: failedBatch.userSafeMessage,
+      });
+    }
+
+    const questions = batchResults.flatMap((r) => r.generatedQuestions);
+    const firstMeta = batchResults[0] || {};
 
     const newExam = new tbl_exam({
       company_id,
       job_id,
       title: title || `Assessment for ${job.job_title}`,
       subject: `Job Role: ${job.job_title} - ${job.job_position}`,
-      noOfQuestion: totalQ,
+      noOfQuestion: questions.length,
       timeLimit: timeLimit || 60,
       questions,
       generatedFromJD: true,
+      status: EXAM_STATUS.DRAFT,
+      ai_review_required: true,
+      ai_generation_meta: {
+        requestId: firstMeta.requestId || null,
+        provider: firstMeta.provider || "openai",
+        model: firstMeta.model || null,
+        generationStatus: "completed",
+      },
       proctoring: proctoring || {
         enabled: true,
         tabLockEnabled: true,
@@ -117,16 +164,88 @@ Answer all questions within the time limit. Tab switching and camera monitoring 
 
     await newExam.save();
 
-    res.status(201).json({
+    res.status(StatusCodes.CREATED).json({
       success: true,
-      message: "Exam generated from Job Description successfully",
+      provider: firstMeta.provider || "openai",
+      generationStatus: "completed",
+      generatedQuestions: newExam.questions,
+      errorCode: null,
+      userSafeMessage: "AI questions generated in Draft status. Human review is required before publishing.",
+      requestId: firstMeta.requestId || null,
+      message: "Exam draft generated from Job Description (pending human review)",
       data: newExam,
     });
   } catch (error) {
-    console.error("Error creating exam from JD:", error.message);
-    res.status(500).json({
+    console.error("Error creating exam from JD:", { message: error.message });
+    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
       success: false,
-      message: error.message || "Failed to generate exam from JD",
+      provider: "openai",
+      generationStatus: "failed",
+      generatedQuestions: [],
+      errorCode: AI_ERROR_CODES.PROVIDER_UNAVAILABLE,
+      userSafeMessage: "Failed to generate exam from Job Description. Please retry or add questions manually.",
+      requestId: null,
+      message: "Failed to generate exam from Job Description",
+    });
+  }
+};
+
+export const reviewGeneratedExamQuestions = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const exam = await tbl_exam.findById(id);
+    if (!exam) throw new NotFoundError(`No Exam with id: ${id}`);
+
+    const canonicalRole = normalizeRole(req.user?.canonicalRole || req.user?.role);
+    if (
+      canonicalRole !== CANONICAL_ROLES.SUPER_ADMIN &&
+      exam.company_id?.toString() !== String(req.user?.companyId || req.user?.userId)
+    ) {
+      return res.status(StatusCodes.FORBIDDEN).json({
+        success: false,
+        message: "Access denied: cannot review questions for another company's exam",
+      });
+    }
+
+    const decisions = Array.isArray(req.body?.decisions) ? req.body.decisions : [];
+    const decisionMap = new Map(decisions.map((d) => [String(d.questionId), d.review_status]));
+
+    for (const q of exam.questions) {
+      const nextStatus = decisionMap.get(String(q._id));
+      if (nextStatus && ["APPROVED", "REJECTED", "PENDING_REVIEW"].includes(nextStatus)) {
+        q.review_status = nextStatus;
+        if (nextStatus === "REJECTED") q.is_active = false;
+      }
+    }
+
+    const hasPending = exam.questions.some((q) => q.review_status === "PENDING_REVIEW" && q.is_active !== false);
+    exam.ai_review_required = hasPending;
+    if (!hasPending && req.body?.publish === true) {
+      exam.status = EXAM_STATUS.PUBLISHED;
+    }
+
+    await exam.save();
+
+    recordAuditLog({
+      actorId: req.user?.userId,
+      actorRole: canonicalRole || req.user?.role,
+      targetUserId: req.user?.userId,
+      targetModel: "tbl_exam",
+      targetId: exam._id,
+      companyId: exam.company_id || null,
+      action: "AI_EXAM_QUESTIONS_REVIEWED",
+      newValues: { status: exam.status, ai_review_required: exam.ai_review_required },
+    }).catch(() => {});
+
+    return res.status(StatusCodes.OK).json({
+      success: true,
+      exam,
+      ai_review_required: exam.ai_review_required,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR).json({
+      success: false,
+      message: error.message,
     });
   }
 };

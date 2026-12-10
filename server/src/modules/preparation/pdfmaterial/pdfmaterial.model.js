@@ -43,6 +43,19 @@ const PdfMaterialSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    is_private: {
+      type: Boolean,
+      default: false,
+    },
+    college_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_college",
+      default: null,
+    },
+    created_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
     download_count: {
       type: Number,
       default: 0,

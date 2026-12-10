@@ -9,6 +9,7 @@ const TestResult = () => {
   const { attemptId } = useParams();
   const [attempt, setAttempt] = useState(null);
   const [questions, setQuestions] = useState([]);
+  const [answersReleased, setAnswersReleased] = useState(true);
   const [loading, setLoading] = useState(true);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -17,7 +18,8 @@ const TestResult = () => {
       try {
         const { data } = await customFetch.get(`/preparation/mock-tests/result/${attemptId}`);
         setAttempt(data.attempt);
-        setQuestions(data.questions);
+        setQuestions(data.questions || []);
+        setAnswersReleased(data.answersReleased !== false);
       } catch {
         toast.error("Failed to load test result details");
       } finally {
@@ -120,15 +122,25 @@ const TestResult = () => {
       </div>
 
       {/* Toggle Details Review Button */}
-      <button
-        onClick={() => setShowDetails(!showDetails)}
-        className="w-full bg-white rounded-3xl border border-slate-200 p-4 text-center font-black text-xs uppercase tracking-wider text-indigo-650 hover:bg-slate-50 transition-colors shadow-sm mb-6 flex items-center justify-center gap-2"
-      >
-        <FiEye className="w-4 h-4" /> {showDetails ? "Hide" : "Show"} Detailed Solutions Review
-      </button>
+      {attempt.evaluation_status === "pending" ? (
+        <div className="w-full bg-amber-50 rounded-3xl border border-amber-200 p-4 text-center text-xs font-bold text-amber-800 mb-6">
+          Evaluation pending. Official scores and answer keys will appear once released by your evaluator.
+        </div>
+      ) : answersReleased ? (
+        <button
+          onClick={() => setShowDetails(!showDetails)}
+          className="w-full bg-white rounded-3xl border border-slate-200 p-4 text-center font-black text-xs uppercase tracking-wider text-indigo-650 hover:bg-slate-50 transition-colors shadow-sm mb-6 flex items-center justify-center gap-2"
+        >
+          <FiEye className="w-4 h-4" /> {showDetails ? "Hide" : "Show"} Detailed Solutions Review
+        </button>
+      ) : (
+        <div className="w-full bg-slate-50 rounded-3xl border border-slate-200 p-4 text-center text-xs font-semibold text-slate-500 mb-6">
+          Answer key and explanations have not been released for this assessment yet.
+        </div>
+      )}
 
       {/* Questions Solution Review Details */}
-      {showDetails && (
+      {answersReleased && showDetails && (
         <div className="space-y-4 animate-scale-in">
           {attempt.answers.map((a, i) => {
             const q = questions.find((item) => item._id === a.question_id?.toString() || item._id === a.question_id);

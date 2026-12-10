@@ -3,20 +3,87 @@ import tbl_exam from "./exam.model.js";
 import tbl_candidate_round from "../interview/round.model.js";
 import tbl_application from "../application/application.model.js";
 import { StatusCodes } from "http-status-codes";
-import { NotFoundError } from "../../errors/customErrors.js";
+import mongoose from "mongoose";
+import { NotFoundError, UnauthorizedError } from "../../errors/customErrors.js";
+import { RECRUITER_PERMISSIONS } from "../../utils/constants.js";
+import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
+import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
+import { enforceResourceScope } from "../../rbac/rbac.service.js";
+import { recordAuditLog } from "../audit/audit.service.js";
+
+function sanitizeExamForRead(examDoc) {
+  if (!examDoc) return null;
+  const obj = typeof examDoc.toObject === "function" ? examDoc.toObject() : { ...examDoc };
+  if (Array.isArray(obj.questions)) {
+    obj.questions = obj.questions.map((q) => ({
+      ...q,
+      options: Array.isArray(q.options)
+        ? q.options.map((opt) => ({ _id: opt._id, optionText: opt.optionText }))
+        : [],
+    }));
+  }
+  return obj;
+}
+
+async function authorizeCompanyExamAccess(
+  reqUser,
+  exam,
+  { permission = RECRUITER_PERMISSIONS.VIEW_CANDIDATES, mode = "read" } = {},
+) {
+  if (!reqUser || !reqUser.userId) {
+    throw new UnauthorizedError("Authentication required");
+  }
+  const canonicalRole = normalizeRole(reqUser.canonicalRole || reqUser.role);
+  if (canonicalRole === CANONICAL_ROLES.SUPER_ADMIN) {
+    return { canonicalRole, isCompanyOwner: true };
+  }
+  if (canonicalRole === CANONICAL_ROLES.RECRUITER_COMPANY_HR) {
+    const ctx = await resolveCompanyRecruitmentActor(reqUser, {
+      requiredPermission: permission,
+      mode,
+    });
+    const examCompanyId = exam?.company_id?._id
+      ? String(exam.company_id._id)
+      : exam?.company_id
+        ? String(exam.company_id)
+        : null;
+    if (!examCompanyId || examCompanyId !== String(ctx.effectiveCompanyId)) {
+      throw new UnauthorizedError(
+        "Access denied: cannot access exam papers belonging to another company",
+      );
+    }
+    return { canonicalRole, effectiveCompanyId: ctx.effectiveCompanyId, isCompanyOwner: true };
+  }
+  if (
+    mode === "read" &&
+    (canonicalRole === CANONICAL_ROLES.COLLEGE_ADMIN ||
+      canonicalRole === CANONICAL_ROLES.TPO_PLACEMENT_OFFICER ||
+      canonicalRole === CANONICAL_ROLES.ACADEMIC_TRAINING_COORDINATOR ||
+      canonicalRole === CANONICAL_ROLES.EVALUATOR_MENTOR)
+  ) {
+    if (exam?.institute_id) {
+      enforceResourceScope(reqUser, { collegeId: exam.institute_id });
+    }
+    return { canonicalRole, isCompanyOwner: false };
+  }
+  throw new UnauthorizedError("Access denied");
+}
 
 export const getAllPaper = async (req, res) => {
   try {
+    if (!req.params.id || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(StatusCodes.BAD_REQUEST).json({ error: "Invalid exam/job ID" });
+    }
     const exam = await tbl_exam.findOne({ job_id: req.params.id }).populate("job_id");
     if (!exam) throw new NotFoundError(`No exam found for job id: ${req.params.id}`);
 
-    // Verify company ownership or Admin
-    if (req.user.role !== "Admin" && exam.company_id?.toString() !== req.user.userId) {
-      return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cannot access exam papers for another company" });
-    }
+    const authCtx = await authorizeCompanyExamAccess(req.user, exam, {
+      permission: RECRUITER_PERMISSIONS.VIEW_CANDIDATES,
+      mode: "read",
+    });
 
     const papers = await tbl_paper
-      .find({ exam_id: req.params.id })
+      .find({ exam_id: req.params.id, is_archived: { $ne: true } })
       .populate("student_id")
       .sort("-createdAt");
 
@@ -57,10 +124,11 @@ export const getAllPaper = async (req, res) => {
       enrichedPapers.push(paperObj);
     }
 
-    res.status(StatusCodes.OK).json({ papers: enrichedPapers, exam });
+    const safeExam = authCtx.isCompanyOwner ? exam : sanitizeExamForRead(exam);
+    res.status(StatusCodes.OK).json({ papers: enrichedPapers, exam: safeExam });
   } catch (error) {
     res
-      .status(StatusCodes.INTERNAL_SERVER_ERROR)
+      .status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)
       .json({ error: error.message });
   }
 };
@@ -147,6 +215,20 @@ export const createPaper = async (req, res) => {
       }
 
       await paper.save();
+
+    if (!isOwnerStudent) {
+      recordAuditLog({
+        actorId: req.user?.userId,
+        actorRole: canonicalRole || req.user?.role,
+        targetUserId: paper.student_id,
+        targetModel: "tbl_paper",
+        targetId: paper._id,
+        action: "COMPANY_PAPER_ADMIN_AUTO_SUBMIT",
+        relatedEntityType: "tbl_paper",
+        relatedEntityId: paper._id,
+        newValues: { reason: reason || "Administrative auto-submit", status: "auto_submitted" },
+      }).catch(() => {});
+    }
     } else {
       paper = await tbl_paper.create(req.body);
     }
@@ -202,6 +284,20 @@ export const recordViolation = async (req, res) => {
 
     await paper.save();
 
+    if (!isOwnerStudent) {
+      recordAuditLog({
+        actorId: req.user?.userId,
+        actorRole: canonicalRole || req.user?.role,
+        targetUserId: paper.student_id,
+        targetModel: "tbl_paper",
+        targetId: paper._id,
+        action: "COMPANY_PAPER_ADMIN_AUTO_SUBMIT",
+        relatedEntityType: "tbl_paper",
+        relatedEntityId: paper._id,
+        newValues: { reason: reason || "Administrative auto-submit", status: "auto_submitted" },
+      }).catch(() => {});
+    }
+
     res.status(StatusCodes.OK).json({
       totalViolations: paper.proctoring.totalViolations,
       trustScore: paper.proctoring.trustScore,
@@ -253,6 +349,20 @@ export const saveCameraSnapshot = async (req, res) => {
 
     await paper.save();
 
+    if (!isOwnerStudent) {
+      recordAuditLog({
+        actorId: req.user?.userId,
+        actorRole: canonicalRole || req.user?.role,
+        targetUserId: paper.student_id,
+        targetModel: "tbl_paper",
+        targetId: paper._id,
+        action: "COMPANY_PAPER_ADMIN_AUTO_SUBMIT",
+        relatedEntityType: "tbl_paper",
+        relatedEntityId: paper._id,
+        newValues: { reason: reason || "Administrative auto-submit", status: "auto_submitted" },
+      }).catch(() => {});
+    }
+
     res.status(StatusCodes.OK).json({
       msg: "Snapshot saved",
       totalViolations: paper.proctoring.totalViolations,
@@ -268,14 +378,51 @@ export const saveCameraSnapshot = async (req, res) => {
 export const autoSubmitPaper = async (req, res) => {
   try {
     const { paperId } = req.params;
-    const { reason, answers } = req.body;
+    if (!paperId || !mongoose.Types.ObjectId.isValid(paperId)) {
+      return res.status(StatusCodes.BAD_REQUEST).json({ message: "Invalid paper ID" });
+    }
+    if (
+      req.body?.score !== undefined ||
+      req.body?.trustScore !== undefined ||
+      req.body?.status !== undefined
+    ) {
+      return res.status(StatusCodes.FORBIDDEN).json({
+        message: "Client-provided grading or status fields are forbidden",
+        code: "GRADING_TAMPER_BLOCKED",
+      });
+    }
+
+    const { reason, answers } = req.body || {};
 
     const paper = await tbl_paper.findById(paperId);
-    if (!paper) return res.status(404).json({ message: "Paper not found" });
+    if (!paper) return res.status(StatusCodes.NOT_FOUND).json({ message: "Paper not found" });
 
-    // Validate ownership
-    if (req.user.role !== "Admin" && paper.student_id?.toString() !== req.user.userId) {
-      return res.status(StatusCodes.FORBIDDEN).json({ message: "Unauthorized to submit this paper" });
+    if (["submitted", "auto_submitted", "evaluated"].includes(paper.status)) {
+      return res.status(StatusCodes.CONFLICT).json({
+        message: "Paper has already been finalized",
+        code: "ALREADY_FINALIZED",
+      });
+    }
+
+    const canonicalRole = normalizeRole(req.user?.canonicalRole || req.user?.role);
+    const isOwnerStudent =
+      canonicalRole === CANONICAL_ROLES.STUDENT &&
+      paper.student_id?.toString() === String(req.user?.userId);
+
+    if (!isOwnerStudent) {
+      if (canonicalRole === CANONICAL_ROLES.STUDENT) {
+        return res.status(StatusCodes.FORBIDDEN).json({ message: "Unauthorized to submit this paper" });
+      }
+      const exam = await tbl_exam.findOne({ job_id: paper.exam_id });
+      await authorizeCompanyExamAccess(req.user, exam, {
+        permission: RECRUITER_PERMISSIONS.MANAGE_APPLICATIONS,
+        mode: "write",
+      });
+      if (!reason || String(reason).trim().length < 3) {
+        return res.status(StatusCodes.BAD_REQUEST).json({
+          message: "Administrative auto-submit requires an explicit audit reason",
+        });
+      }
     }
 
     if (answers) {
@@ -308,6 +455,20 @@ export const autoSubmitPaper = async (req, res) => {
 
     await paper.save();
 
+    if (!isOwnerStudent) {
+      recordAuditLog({
+        actorId: req.user?.userId,
+        actorRole: canonicalRole || req.user?.role,
+        targetUserId: paper.student_id,
+        targetModel: "tbl_paper",
+        targetId: paper._id,
+        action: "COMPANY_PAPER_ADMIN_AUTO_SUBMIT",
+        relatedEntityType: "tbl_paper",
+        relatedEntityId: paper._id,
+        newValues: { reason: reason || "Administrative auto-submit", status: "auto_submitted" },
+      }).catch(() => {});
+    }
+
     // Sync score with candidate round in recruitment pipeline
     try {
       const studentId = paper.student_id;
@@ -331,7 +492,7 @@ export const autoSubmitPaper = async (req, res) => {
     });
   } catch (error) {
     res
-      .status(StatusCodes.INTERNAL_SERVER_ERROR)
+      .status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)
       .json({ error: error.message });
   }
 };
@@ -388,24 +549,59 @@ export const startExamSession = async (req, res) => {
 export const deletePaper = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(StatusCodes.BAD_REQUEST).json({ error: "Invalid paper ID" });
+    }
     const existingPaper = await tbl_paper.findById(id);
     if (!existingPaper) throw new NotFoundError(`no Paper with id : ${id}`);
 
-    // Verify company ownership or Admin
-    if (req.user.role !== "Admin") {
-      const exam = await tbl_exam.findOne({ job_id: existingPaper.exam_id });
-      if (!exam || exam.company_id?.toString() !== req.user.userId) {
-        return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cannot delete paper belonging to another company's exam" });
-      }
+    const exam = await tbl_exam.findOne({ job_id: existingPaper.exam_id });
+    const authCtx = await authorizeCompanyExamAccess(req.user, exam, {
+      permission: RECRUITER_PERMISSIONS.MANAGE_APPLICATIONS,
+      mode: "write",
+    });
+
+    // Block destructive deletion when linked to an active in-progress attempt
+    if (existingPaper.status === "in_progress") {
+      return res.status(StatusCodes.CONFLICT).json({
+        error: "Cannot delete or archive a paper linked to an active in-progress attempt",
+        code: "ACTIVE_ATTEMPT_IN_PROGRESS",
+      });
     }
 
-    const removedPaper = await tbl_paper.findByIdAndDelete(id);
+    // Preserve historical attempts via non-destructive archive + audit trail
+    const archivedPaper = await tbl_paper.findByIdAndUpdate(
+      id,
+      {
+        $set: {
+          is_archived: true,
+          archived_at: new Date(),
+          archived_by: req.user?.userId || null,
+          archive_reason: req.body?.reason || "Archived by authorized company/admin user",
+        },
+      },
+      { new: true },
+    );
+
+    recordAuditLog({
+      actorId: req.user?.userId,
+      actorRole: authCtx.canonicalRole || req.user?.role,
+      targetUserId: existingPaper.student_id || req.user?.userId,
+      targetModel: "tbl_paper",
+      targetId: existingPaper._id,
+      companyId: exam?.company_id || null,
+      action: "COMPANY_PAPER_ARCHIVED",
+      relatedEntityType: "tbl_paper",
+      relatedEntityId: existingPaper._id,
+      newValues: { is_archived: true, reason: archivedPaper?.archive_reason || "" },
+    }).catch(() => {});
+
     res
       .status(StatusCodes.OK)
-      .json({ msg: "Paper deleted", paper: removedPaper });
+      .json({ msg: "Paper archived (historical attempt preserved)", paper: archivedPaper });
   } catch (error) {
     res
-      .status(StatusCodes.INTERNAL_SERVER_ERROR)
+      .status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)
       .json({ error: error.message });
   }
 };
@@ -413,31 +609,33 @@ export const deletePaper = async (req, res) => {
 export const getPaperWithProctoring = async (req, res) => {
   try {
     const { paperId } = req.params;
+    if (!paperId || !mongoose.Types.ObjectId.isValid(paperId)) {
+      return res.status(StatusCodes.BAD_REQUEST).json({ error: "Invalid paper ID" });
+    }
     const paper = await tbl_paper
       .findById(paperId)
       .populate("student_id");
 
     if (!paper) throw new NotFoundError(`No paper with id: ${paperId}`);
 
-    // Verify access rights: student herself, or company owning the exam, or admin
-    if (req.user.role === "Student") {
+    const canonicalRole = normalizeRole(req.user?.canonicalRole || req.user?.role);
+    if (canonicalRole === CANONICAL_ROLES.STUDENT) {
       const studentId = paper.student_id?._id?.toString() || paper.student_id?.toString();
       if (studentId !== req.user.userId) {
         return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied to candidate proctoring data" });
       }
-    } else if (req.user.role === "Company") {
+    } else {
       const exam = await tbl_exam.findOne({ job_id: paper.exam_id });
-      if (!exam || exam.company_id?.toString() !== req.user.userId) {
-        return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied to candidate proctoring data for other companies" });
-      }
-    } else if (req.user.role !== "Admin") {
-      return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied" });
+      await authorizeCompanyExamAccess(req.user, exam, {
+        permission: RECRUITER_PERMISSIONS.VIEW_CANDIDATES,
+        mode: "read",
+      });
     }
 
     res.status(StatusCodes.OK).json({ paper });
   } catch (error) {
     res
-      .status(StatusCodes.INTERNAL_SERVER_ERROR)
+      .status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR)
       .json({ error: error.message });
   }
 };

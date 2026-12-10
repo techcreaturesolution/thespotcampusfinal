@@ -15,9 +15,16 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
   late Map<String, dynamic> _attempt;
   late String _title;
   late int _durationMinutes;
+  bool _initialized = false;
+  bool _isRecovering = false;
+  bool _isUnified = false;
+  String? _recoveryError;
+  String? _saveStatus;
 
   final Map<int, int> _answers = {}; // questionIndex -> selectedOptionIndex
+  final Set<int> _markedForReview = {};
   int _currentIndex = 0;
+  int _saveSeq = 0;
   Timer? _timer;
   late int _secondsLeft;
   bool _isSubmitting = false;
@@ -25,30 +32,92 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+
     final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>? ?? {};
     _questions = List<Map<String, dynamic>>.from(args['questions'] as List? ?? []);
-    _attempt = args['attempt'] as Map<String, dynamic>? ?? {};
+    _attempt = Map<String, dynamic>.from(args['attempt'] as Map? ?? {});
     _title = args['mockTestTitle'] as String? ?? 'Mock Test';
-    _durationMinutes = args['durationMinutes'] as int? ?? 30;
-    _secondsLeft = args['remainingSeconds'] as int? ?? (_durationMinutes * 60);
-    
-    // Auto-populate already answered questions if resuming
-    if (_attempt['answers'] != null) {
-      final answersList = _attempt['answers'] as List;
-      for (var ans in answersList) {
-        final qId = ans['question_id'] is Map ? ans['question_id']['_id'] : ans['question_id'];
-        final optIdx = ans['selected_option'] ?? ans['selected_option_index'];
-        final qIndex = _questions.indexWhere((q) => q['_id'] == qId);
-        if (qIndex != -1 && optIdx != null && optIdx != -1) {
-          _answers[qIndex] = (optIdx as num).toInt();
-        }
-      }
+    _durationMinutes = (args['durationMinutes'] as num?)?.toInt() ?? 30;
+    _secondsLeft = (args['remainingSeconds'] as num?)?.toInt() ?? (_durationMinutes * 60);
+    _isUnified = args['unified'] == true;
+
+    final attemptId = (args['attemptId'] ?? _attempt['_id'])?.toString();
+    if (_questions.isEmpty && attemptId != null && attemptId.isNotEmpty) {
+      _recoverAttemptState(attemptId);
+      return;
     }
-    
+
+    _hydrateExistingAnswers();
     _startTimer();
   }
 
+  void _hydrateExistingAnswers() {
+    if (_attempt['answers'] is List) {
+      final answersList = _attempt['answers'] as List;
+      for (var ans in answersList) {
+        if (ans is! Map) continue;
+        final qId = ans['question_id'] is Map ? ans['question_id']['_id'] : ans['question_id'];
+        final optIdx = ans['selected_option'] ?? ans['selected_option_index'];
+        final qIndex = _questions.indexWhere((q) => q['_id'] == qId);
+        if (qIndex != -1) {
+          if (optIdx != null && optIdx != -1) {
+            _answers[qIndex] = (optIdx as num).toInt();
+          }
+          if (ans['marked_for_review'] == true) {
+            _markedForReview.add(qIndex);
+          }
+        }
+      }
+    }
+  }
+
+  Future<void> _recoverAttemptState(String attemptId) async {
+    setState(() {
+      _isRecovering = true;
+      _recoveryError = null;
+    });
+    try {
+      final api = Provider.of<ApiService>(context, listen: false);
+      final data = _isUnified
+          ? await api.get('/student/assessments/attempts/$attemptId')
+          : await api.get('/preparation/mock-tests/attempt/$attemptId/recover');
+      if (!mounted) return;
+      final recoveredAttempt = Map<String, dynamic>.from(data['attempt'] as Map? ?? {});
+      if (data['expired'] == true || recoveredAttempt['status'] == 'completed') {
+        Navigator.pushReplacementNamed(context, '/preparation/test-result', arguments: {
+          'attemptId': attemptId,
+          'mockTestTitle': _title,
+          'unified': _isUnified,
+        });
+        return;
+      }
+      setState(() {
+        _attempt = recoveredAttempt;
+        _questions = List<Map<String, dynamic>>.from(data['questions'] as List? ?? []);
+        if (data['remaining_seconds'] != null) {
+          _secondsLeft = (data['remaining_seconds'] as num).toInt();
+        }
+        if (data['last_question_index'] is num) {
+          final idx = (data['last_question_index'] as num).toInt();
+          if (idx >= 0 && idx < _questions.length) _currentIndex = idx;
+        }
+        _isRecovering = false;
+      });
+      _hydrateExistingAnswers();
+      _startTimer();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isRecovering = false;
+        _recoveryError = e.toString();
+      });
+    }
+  }
+
   void _startTimer() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_secondsLeft <= 0) {
@@ -83,7 +152,10 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
         };
       }).toList();
 
-      await api.post('/preparation/mock-tests/submit/${_attempt['_id']}', {
+      final endpoint = _isUnified
+          ? '/student/assessments/attempts/${_attempt['_id']}/submit'
+          : '/preparation/mock-tests/submit/${_attempt['_id']}';
+      await api.post(endpoint, {
         'answers': answersList,
       });
 
@@ -92,6 +164,7 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
       Navigator.pushReplacementNamed(context, '/preparation/test-result', arguments: {
         'attemptId': _attempt['_id'],
         'mockTestTitle': _title,
+        'unified': _isUnified,
       });
     } catch (e) {
       if (!mounted) return;
@@ -132,7 +205,145 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
     );
   }
 
+  void _autosaveQuestion(int qIndex, int? optIdx, bool isMarked) {
+    final attemptId = _attempt['_id'];
+    final qId = _questions[qIndex]['_id'];
+    if (attemptId == null || qId == null) return;
+    _saveSeq += 1;
+    final api = Provider.of<ApiService>(context, listen: false);
+    final payload = {
+      'answers': [
+        {
+          'question_id': qId,
+          'selected_option': optIdx ?? -1,
+          'selected_option_index': optIdx ?? -1,
+          'marked_for_review': isMarked,
+          'client_seq': _saveSeq,
+        }
+      ],
+      'last_question_index': qIndex,
+    };
+    final saveFuture = _isUnified
+        ? api.put('/student/assessments/attempts/$attemptId/answers', payload)
+        : api.post('/preparation/mock-tests/save/$attemptId', payload);
+    saveFuture.then((res) {
+      if (!mounted) return;
+      setState(() {
+        _saveStatus = 'Saved';
+        if (res['remaining_seconds'] is num) {
+          _secondsLeft = (res['remaining_seconds'] as num).toInt();
+        }
+      });
+    }).catchError((err) {
+      if (!mounted) return;
+      if (err is ApiException && err.statusCode == 409) {
+        Navigator.pushReplacementNamed(context, '/preparation/test-result', arguments: {
+          'attemptId': attemptId.toString(),
+          'mockTestTitle': _title,
+          'unified': _isUnified,
+        });
+        return;
+      }
+      setState(() => _saveStatus = 'Retry on submit');
+    });
+  }
+
+  void _openQuestionPalette() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Question Palette', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: List.generate(_questions.length, (i) {
+                final isCurrent = i == _currentIndex;
+                final isAnswered = _answers.containsKey(i);
+                final isMarked = _markedForReview.contains(i);
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _currentIndex = i);
+                    Navigator.pop(ctx);
+                  },
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: isCurrent
+                          ? const Color(0xFF2563EB)
+                          : (isMarked
+                              ? const Color(0xFFFEF3C7)
+                              : (isAnswered ? const Color(0xFFDCFCE7) : Colors.grey.shade100)),
+                      border: Border.all(
+                        color: isCurrent
+                            ? const Color(0xFF1D4ED8)
+                            : (isMarked
+                                ? const Color(0xFFD97706)
+                                : (isAnswered ? const Color(0xFF16A34A) : Colors.grey.shade300)),
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '${i + 1}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isCurrent
+                              ? Colors.white
+                              : (isAnswered ? const Color(0xFF166534) : Colors.black87),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTestUI() {
+    if (_isRecovering) {
+      return Scaffold(
+        appBar: AppBar(title: Text(_title)),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_recoveryError != null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(_title)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_recoveryError!, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: () {
+                    final id = _attempt['_id']?.toString();
+                    if (id != null && id.isNotEmpty) _recoverAttemptState(id);
+                  },
+                  child: const Text('Retry Recovery'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     if (_questions.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(_title)),
@@ -152,6 +363,30 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
         automaticallyImplyLeading: false,
         title: Text(_title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(
+            tooltip: _markedForReview.contains(_currentIndex) ? 'Unmark Review' : 'Mark for Review',
+            icon: Icon(
+              _markedForReview.contains(_currentIndex) ? Icons.bookmark : Icons.bookmark_border,
+              color: _markedForReview.contains(_currentIndex) ? const Color(0xFFD97706) : const Color(0xFF1E293B),
+            ),
+            onPressed: () {
+              final nextMarked = !_markedForReview.contains(_currentIndex);
+              setState(() {
+                if (nextMarked) {
+                  _markedForReview.add(_currentIndex);
+                } else {
+                  _markedForReview.remove(_currentIndex);
+                }
+                _saveStatus = 'Saving...';
+              });
+              _autosaveQuestion(_currentIndex, _answers[_currentIndex], nextMarked);
+            },
+          ),
+          IconButton(
+            tooltip: 'Question Palette',
+            icon: const Icon(Icons.grid_view_rounded, color: Color(0xFF1E293B)),
+            onPressed: _openQuestionPalette,
+          ),
           Container(
             margin: const EdgeInsets.only(right: 12),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -210,9 +445,20 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
                         'Question ${_currentIndex + 1} of ${_questions.length}',
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                       ),
-                      Text(
-                        '${_answers.length} answered',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                      Row(
+                        children: [
+                          if (_saveStatus != null) ...[
+                            Text(
+                              _saveStatus!,
+                              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Text(
+                            '${_answers.length} answered',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -243,23 +489,11 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
                     final isSelected = selectedAns == idx;
                     return GestureDetector(
                       onTap: () {
-                        setState(() => _answers[_currentIndex] = idx);
-                        final attemptId = _attempt['_id'];
-                        final qId = q['_id'];
-                        if (attemptId != null && qId != null) {
-                          Provider.of<ApiService>(context, listen: false).post(
-                            '/preparation/mock-tests/save/$attemptId',
-                            {
-                              'answers': [
-                                {
-                                  'question_id': qId,
-                                  'selected_option': idx,
-                                  'selected_option_index': idx
-                                }
-                              ]
-                            },
-                          ).catchError((_) => <String, dynamic>{});
-                        }
+                        setState(() {
+                          _answers[_currentIndex] = idx;
+                          _saveStatus = 'Saving...';
+                        });
+                        _autosaveQuestion(_currentIndex, idx, _markedForReview.contains(_currentIndex));
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),

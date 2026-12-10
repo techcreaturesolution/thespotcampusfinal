@@ -17,6 +17,8 @@ import {
   resolveCanonicalTpoInstituteId,
 } from "../../utils/instituteScope.js";
 import { RECRUITER_PERMISSIONS } from "../../utils/constants.js";
+import { CANONICAL_ROLES, PERMISSIONS, normalizeRole } from "../../rbac/roleRegistry.js";
+import { hasAllPermissions } from "../../rbac/rbac.service.js";
 import {
   BadRequestError,
   ConflictError,
@@ -632,15 +634,22 @@ export async function withdrawStudentApplication({
 // ---------------------------------------------------------------------------
 
 export const SHORTLISTABLE_STATUSES = new Set(["APPLIED", "UNDER_REVIEW"]);
-const SHORTLISTER_ROLES = new Set(["Company", "Recruiter", "College", "TPO", "Admin"]);
+const SHORTLISTER_ROLES = new Set([
+  CANONICAL_ROLES.RECRUITER_COMPANY_HR,
+  CANONICAL_ROLES.COLLEGE_ADMIN,
+  CANONICAL_ROLES.TPO_PLACEMENT_OFFICER,
+  CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR,
+  CANONICAL_ROLES.SUPER_ADMIN,
+]);
 const MAX_BULK_SHORTLIST_BATCH = 200;
 
 async function assertCanShortlistApplication(application, actor, body = {}) {
-  if (!actor || !actor.role || !SHORTLISTER_ROLES.has(actor.role)) {
+  const canonicalRole = normalizeRole(actor?.canonicalRole || actor?.role);
+  if (!actor || !canonicalRole || !SHORTLISTER_ROLES.has(canonicalRole)) {
     throw new UnauthorizedError("You are not authorized to shortlist applications");
   }
 
-  if (actor.role === "Company" || actor.role === "Recruiter") {
+  if (canonicalRole === CANONICAL_ROLES.RECRUITER_COMPANY_HR) {
     const ctx = await resolveCompanyRecruitmentActor(actor, {
       requiredPermission: RECRUITER_PERMISSIONS.MANAGE_APPLICATIONS,
       mode: "write",
@@ -651,7 +660,7 @@ async function assertCanShortlistApplication(application, actor, body = {}) {
     const rawJobCompany =
       application.job_id?.job_company_id?._id ||
       application.job_id?.job_company_id ||
-      application.job_id;
+      null;
     const jobCompanyId = rawJobCompany ? String(rawJobCompany) : null;
     if (!jobCompanyId || jobCompanyId !== ctx.effectiveCompanyId) {
       throw new UnauthorizedError(
@@ -661,21 +670,40 @@ async function assertCanShortlistApplication(application, actor, body = {}) {
     return;
   }
 
-  if (actor.role === "College" || actor.role === "TPO") {
+  if (
+    canonicalRole === CANONICAL_ROLES.COLLEGE_ADMIN ||
+    canonicalRole === CANONICAL_ROLES.TPO_PLACEMENT_OFFICER ||
+    canonicalRole === CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR
+  ) {
     const student = await tbl_student
       .findById(application.student_id)
-      .select("_id institute_id college_id degree_id is_deleted")
+      .select("_id institute_id college_id degree_id branch_id is_deleted")
       .lean();
     if (!student || student.is_deleted) {
       throw new NotFoundError("Student associated with application not found");
     }
     const stuInst = resolveCanonicalStudentInstituteId(student);
-    if (actor.role === "College") {
+    if (canonicalRole === CANONICAL_ROLES.COLLEGE_ADMIN) {
       if (body?.instituteId && String(body.instituteId) !== String(actor.userId)) {
         throw new UnauthorizedError("Access denied: institute scope mismatch");
       }
       if (!stuInst || String(stuInst) !== String(actor.userId)) {
         throw new UnauthorizedError("Access denied: student does not belong to your institute");
+      }
+      return;
+    }
+    if (canonicalRole === CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR) {
+      if (!hasAllPermissions(actor.permissions || [], [PERMISSIONS.DEPARTMENT_DRIVE_COORDINATE])) {
+        throw new UnauthorizedError("Missing DEPARTMENT_DRIVE_COORDINATE permission");
+      }
+      const actorCollegeId = actor.scope?.collegeId ? String(actor.scope.collegeId) : null;
+      if (!actorCollegeId || !stuInst || String(stuInst) !== actorCollegeId) {
+        throw new UnauthorizedError("Access denied: cross-college access denied");
+      }
+      const deptIds = Array.isArray(actor.scope?.departmentIds) ? actor.scope.departmentIds.map(String) : [];
+      const stuBranch = student.branch_id ? String(student.branch_id) : null;
+      if (!stuBranch || !deptIds.includes(stuBranch)) {
+        throw new UnauthorizedError("Access denied: cross-department access denied");
       }
       return;
     }
@@ -705,7 +733,8 @@ export async function shortlistApplication({
   source = "SHORTLISTING",
   body = {},
 }) {
-  if (!actor || !actor.role || !SHORTLISTER_ROLES.has(actor.role)) {
+  const canonicalRole = normalizeRole(actor?.canonicalRole || actor?.role);
+  if (!actor || !canonicalRole || !SHORTLISTER_ROLES.has(canonicalRole)) {
     throw new UnauthorizedError("You are not authorized to shortlist applications");
   }
   if (!applicationId || !mongoose.Types.ObjectId.isValid(applicationId)) {
@@ -859,7 +888,8 @@ export async function bulkShortlistApplications({
   reason = null,
   revalidateEligibility = true,
 }) {
-  if (!actor || !actor.role || !SHORTLISTER_ROLES.has(actor.role)) {
+  const canonicalRole = normalizeRole(actor?.canonicalRole || actor?.role);
+  if (!actor || !canonicalRole || !SHORTLISTER_ROLES.has(canonicalRole)) {
     throw new UnauthorizedError("You are not authorized to shortlist applications");
   }
   if (!Array.isArray(applicationIds) || applicationIds.length === 0) {
@@ -941,7 +971,8 @@ export async function bulkUpdateApplicationStatus({
   revalidateEligibility = true,
   body = {},
 }) {
-  if (!actor || !actor.role || !SHORTLISTER_ROLES.has(actor.role)) {
+  const canonicalRole = normalizeRole(actor?.canonicalRole || actor?.role);
+  if (!actor || !canonicalRole || !SHORTLISTER_ROLES.has(canonicalRole)) {
     throw new UnauthorizedError("You are not authorized to bulk-update application statuses");
   }
   if (!Array.isArray(applicationIds) || applicationIds.length === 0) {

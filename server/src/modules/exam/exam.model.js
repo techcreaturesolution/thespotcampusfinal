@@ -136,6 +136,19 @@ const ExamSchema = new mongoose.Schema(
           type: Boolean,
           default: true,
         },
+        review_status: {
+          type: String,
+          enum: ["PENDING_REVIEW", "APPROVED", "REJECTED"],
+          default: "APPROVED",
+        },
+        ai_request_id: {
+          type: String,
+          default: null,
+        },
+        ai_provider: {
+          type: String,
+          default: null,
+        },
       },
     ],
     timeLimit: {
@@ -145,6 +158,16 @@ const ExamSchema = new mongoose.Schema(
     generatedFromJD: {
       type: Boolean,
       default: false,
+    },
+    ai_review_required: {
+      type: Boolean,
+      default: false,
+    },
+    ai_generation_meta: {
+      requestId: { type: String, default: null },
+      provider: { type: String, default: null },
+      model: { type: String, default: null },
+      generationStatus: { type: String, default: null },
     },
     status: {
       type: String,

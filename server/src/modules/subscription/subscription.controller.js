@@ -5,7 +5,7 @@ import {
 } from "./subscription.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
-import crypto from "crypto";
+import { verifyRazorpaySignature } from "../../services/subscription.service.js";
 import tbl_interview from "../interview/interview.model.js";
 
 const razorpay = new Razorpay({
@@ -117,20 +117,29 @@ export const createSubscriptionOrder = async (req, res) => {
 export const verifySubscriptionPayment = async (req, res) => {
   try {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Missing Razorpay verification fields" });
+    }
+
+    const subscription = await RecruitmentSubscription.findOne({ orderId: razorpay_order_id });
+    if (!subscription) throw new NotFoundError("Subscription not found");
+
+    const effectiveCompanyId = req.user.activeCompanyId || req.user.userId;
+    if (req.user.role !== "Admin" && subscription.company_id.toString() !== String(effectiveCompanyId)) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Access denied for this subscription order" });
+    }
+
+    if (subscription.status === "Paid") {
+      return res.status(StatusCodes.OK).json({ msg: "Subscription already verified", subscription });
+    }
 
     const body = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || "placeholder_secret")
-      .update(body.toString())
-      .digest("hex");
+    const secret = process.env.RAZORPAY_KEY_SECRET || "placeholder_secret";
 
-    if (expectedSignature === razorpay_signature) {
-      const subscription = await RecruitmentSubscription.findOne({ orderId: razorpay_order_id });
-      if (!subscription) throw new NotFoundError("Subscription not found");
-
+    if (verifyRazorpaySignature(body, razorpay_signature, secret)) {
       const plan = await RecruitmentPlan.findById(subscription.plan_id);
       const now = new Date();
-      const expiresAt = new Date(now.getTime() + (plan.validity_days || 30) * 24 * 60 * 60 * 1000);
+      const expiresAt = new Date(now.getTime() + (plan?.validity_days || 30) * 24 * 60 * 60 * 1000);
 
       subscription.paymentId = razorpay_payment_id;
       subscription.signature = razorpay_signature;
@@ -152,7 +161,12 @@ export const verifySubscriptionPayment = async (req, res) => {
 // Check if company has active subscription
 export const checkSubscription = async (req, res) => {
   try {
-    const companyId = req.params.id || req.user.userId;
+    const effectiveCompanyId = req.user.activeCompanyId || req.user.userId;
+    const companyId = req.params.id || effectiveCompanyId;
+
+    if (req.user.role !== "Admin" && String(companyId) !== String(effectiveCompanyId)) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Access denied for another company's subscription" });
+    }
 
     // Check if the user is a Company role. If so, bypass and return mock subscription.
     if (req.user && req.user.role === "Company") {

@@ -16,7 +16,11 @@ import StudentDashboard from "../../student/pages/StudentDashboard";
 import UniversityDashboard from "../../university/pages/UniversityDashboard";
 import CollegeDashboard from "../../college/pages/CollegeDashboard";
 import TpoDashboard from "../../tpo/pages/TpoDashboard";
+import AcademicCoordinatorDashboard from "./AcademicCoordinatorDashboard";
+import EvaluatorMentorDashboard from "./EvaluatorMentorDashboard";
+import DepartmentCoordinatorDashboard from "./DepartmentCoordinatorDashboard";
 import DashboardNavbar from "../components/DashboardNavbar";
+import { PERMISSIONS, normalizeRole } from "../utils/roleUtils";
 
 const DashboardLayout = () => {
   const navigate = useNavigate();
@@ -25,6 +29,9 @@ const DashboardLayout = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [user, setUser] = useState(null);
   const [role, setRole] = useState("");
+  const [canonicalRole, setCanonicalRole] = useState("");
+  const [userPermissions, setUserPermissions] = useState([]);
+  const [userScope, setUserScope] = useState({});
   const [activeCompanyId, setActiveCompanyId] = useState("");
   const [recruiterMemberships, setRecruiterMemberships] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,6 +42,9 @@ const DashboardLayout = () => {
         const { data } = await customFetch.get("/login/current-user");
         setUser(data.user);
         setRole(data.role);
+        setCanonicalRole(data.canonicalRole || normalizeRole(data.role) || data.role);
+        setUserPermissions(Array.isArray(data.permissions) ? data.permissions : []);
+        setUserScope(data.scope && typeof data.scope === "object" ? data.scope : {});
         setRecruiterMemberships(data.recruiterMemberships || []);
         if (data.activeCompanyId) {
           setActiveCompanyId(data.activeCompanyId);
@@ -48,7 +58,11 @@ const DashboardLayout = () => {
       } catch {
         localStorage.removeItem("role");
         localStorage.removeItem("activeCompanyId");
-        navigate("/sign-in");
+        const target = `${location.pathname}${location.search || ""}`;
+        const safeRedirect = target.startsWith("/dashboard")
+          ? `/sign-in?redirect=${encodeURIComponent(target)}`
+          : "/sign-in";
+        navigate(safeRedirect);
       } finally {
         setLoading(false);
       }
@@ -68,10 +82,22 @@ const DashboardLayout = () => {
     }
   };
 
+  const resolvedCanonicalRole = normalizeRole(canonicalRole || role) || role;
+  const effectivePermissions = (() => {
+    if (resolvedCanonicalRole === "Recruiter / Company HR" && recruiterMemberships.length > 0) {
+      const activeMem =
+        recruiterMemberships.find((m) => String(m.company_id) === String(activeCompanyId)) ||
+        recruiterMemberships[0];
+      return activeMem?.permissions || userPermissions;
+    }
+    return userPermissions;
+  })();
+
   const getMenuItems = () => {
     const base = [{ path: "/dashboard", icon: <FiHome />, label: "Dashboard" }];
-    switch (role) {
-      case "Admin":
+    const permSet = new Set(effectivePermissions);
+    switch (resolvedCanonicalRole) {
+      case "Super Admin":
         return [...base,
         { path: "/dashboard/admin/manage-university", icon: <FiGrid />, label: "Universities" },
         { path: "/dashboard/admin/manage-college", icon: <FiBookOpen />, label: "Colleges" },
@@ -98,22 +124,24 @@ const DashboardLayout = () => {
         { path: "/dashboard/admin/manage-cv-templates", icon: <FiFileText />, label: "CV Templates" },
         { path: "/dashboard/admin/contact-list", icon: <FiMessageSquare />, label: "Contacts" },
         { path: "/dashboard/admin/reports", icon: <FiFileText />, label: "Reports" },
+        { path: "/dashboard/admin/role-permissions", icon: <FiShield />, label: "Roles & Permissions" },
         ];
-      case "Company":
-        return [...base,
-        { path: "/dashboard/company/manage-job", icon: <FiBriefcase />, label: "Jobs & Recruitment" },
-        { path: "/dashboard/company/applicants", icon: <FiUsers />, label: "Applicants" },
-        { path: "/dashboard/offers", icon: <FiAward />, label: "Offers" },
-        { path: "/dashboard/joining-status", icon: <FiCheckSquare />, label: "Joining Status" },
-        { path: "/dashboard/placements", icon: <FiAward />, label: "Placements" },
-        { path: "/dashboard/company/company-interviews", icon: <FiVideo />, label: "Interviews" },
-        { path: "/dashboard/company/contacts", icon: <FiUsers />, label: "Company Contacts" },
-        { path: "/dashboard/company/recruiters", icon: <FiUser />, label: "Recruiters & Team" },
-        { path: "/dashboard/company/hiring-history", icon: <FiAward />, label: "Hiring History" },
-        { path: "/dashboard/company/reminders", icon: <FiBell />, label: "Follow-up Reminders" },
-        { path: "/dashboard/company/activity", icon: <FiClock />, label: "Activity Timeline" },
-        ];
-      case "Recruiter": {
+      case "Recruiter / Company HR": {
+        if (role === "Company") {
+          return [...base,
+          { path: "/dashboard/company/manage-job", icon: <FiBriefcase />, label: "Jobs & Recruitment" },
+          { path: "/dashboard/company/applicants", icon: <FiUsers />, label: "Applicants" },
+          { path: "/dashboard/offers", icon: <FiAward />, label: "Offers" },
+          { path: "/dashboard/joining-status", icon: <FiCheckSquare />, label: "Joining Status" },
+          { path: "/dashboard/placements", icon: <FiAward />, label: "Placements" },
+          { path: "/dashboard/company/company-interviews", icon: <FiVideo />, label: "Interviews" },
+          { path: "/dashboard/company/contacts", icon: <FiUsers />, label: "Company Contacts" },
+          { path: "/dashboard/company/recruiters", icon: <FiUser />, label: "Recruiters & Team" },
+          { path: "/dashboard/company/hiring-history", icon: <FiAward />, label: "Hiring History" },
+          { path: "/dashboard/company/reminders", icon: <FiBell />, label: "Follow-up Reminders" },
+          { path: "/dashboard/company/activity", icon: <FiClock />, label: "Activity Timeline" },
+          ];
+        }
         const activeMem =
           recruiterMemberships.find((m) => String(m.company_id) === String(activeCompanyId)) ||
           recruiterMemberships[0];
@@ -169,7 +197,7 @@ const DashboardLayout = () => {
         { path: "/dashboard/student/preparation/bookmarks", icon: <FiBookmark />, label: "Saved Items" },
         { path: "/dashboard/student/plans", icon: <FiDollarSign />, label: "Subscription Plans" },
         ];
-      case "College":
+      case "College Admin":
         return [...base,
         { path: "/dashboard/college/manage-job", icon: <FiBriefcase />, label: "Jobs" },
         { path: "/dashboard/college/placement-drives", icon: <FiCalendar />, label: "Placement Drives" },
@@ -183,15 +211,17 @@ const DashboardLayout = () => {
         { path: "/dashboard/college/manage-degree", icon: <FiBookOpen />, label: "Degrees" },
         { path: "/dashboard/college/manage-branch", icon: <FiCpu />, label: "Branches" },
         { path: "/dashboard/college/manage-tpo", icon: <FiUser />, label: "Manage TPO" },
+        { path: "/dashboard/admin/role-permissions", icon: <FiShield />, label: "Roles & Permissions" },
         ];
-      case "University":
+      case "University Admin":
         return [...base,
         { path: "/dashboard/university/manage-college", icon: <FiGrid />, label: "Colleges" },
         { path: "/dashboard/university/manage-job", icon: <FiBriefcase />, label: "Jobs" },
         { path: "/dashboard/university/manage-student", icon: <FiUsers />, label: "Students" },
         { path: "/dashboard/university/manage-degree", icon: <FiBookOpen />, label: "Degrees & Branches" },
+        { path: "/dashboard/admin/role-permissions", icon: <FiShield />, label: "Roles & Permissions" },
         ];
-      case "TPO":
+      case "TPO / Placement Officer":
         return [...base,
         { path: "/dashboard/tpo/manage-job", icon: <FiBriefcase />, label: "Jobs" },
         { path: "/dashboard/tpo/placement-drives", icon: <FiCalendar />, label: "Placement Drives" },
@@ -202,7 +232,45 @@ const DashboardLayout = () => {
         { path: "/dashboard/joining-status", icon: <FiCheckSquare />, label: "Joining Status" },
         { path: "/dashboard/dream-company-policy", icon: <FiShield />, label: "Dream / Super Dream Policy" },
         { path: "/dashboard/placements", icon: <FiAward />, label: "Placements" },
+        { path: "/dashboard/admin/role-permissions", icon: <FiShield />, label: "Roles & Permissions" },
         ];
+      case "Department Placement Coordinator": {
+        const items = [...base];
+        if (permSet.has(PERMISSIONS.DEPARTMENT_STUDENT_VIEW) || permSet.has(PERMISSIONS.DEPARTMENT_ELIGIBILITY_VIEW)) {
+          items.push({ path: "/dashboard/department-coordinator", icon: <FiUsers />, label: "Department Hub" });
+        }
+        return items;
+      }
+      case "Academic & Training Coordinator": {
+        const items = [...base, { path: "/dashboard/academic-coordinator", icon: <FiBookOpen />, label: "Coordinator Hub" }];
+        const prepChildren = [];
+        if (permSet.has(PERMISSIONS.PREP_SUBJECT_VIEW)) {
+          prepChildren.push({ path: "/dashboard/admin/preparation/subjects", label: "Subjects" });
+        }
+        if (permSet.has(PERMISSIONS.PREP_QUESTION_VIEW)) {
+          prepChildren.push({ path: "/dashboard/admin/preparation/questions", label: "Questions" });
+        }
+        if (permSet.has(PERMISSIONS.PREP_EXAM_VIEW)) {
+          prepChildren.push({ path: "/dashboard/admin/preparation/mock-tests", label: "Mock Tests" });
+        }
+        if (permSet.has(PERMISSIONS.PREP_MATERIAL_VIEW)) {
+          prepChildren.push({ path: "/dashboard/admin/preparation/pdfs", label: "PDF Materials" });
+        }
+        if (prepChildren.length > 0) {
+          items.push({ label: "Preparation", icon: <FiBook />, children: prepChildren });
+        }
+        if (permSet.has(PERMISSIONS.EXAM_EVALUATION_MANAGE)) {
+          items.push({ path: "/dashboard/evaluator/assignments", icon: <FiCheckSquare />, label: "Exam Evaluations" });
+        }
+        return items;
+      }
+      case "Evaluator & Mentor": {
+        const items = [...base, { path: "/dashboard/evaluator-mentor", icon: <FiAward />, label: "Evaluator & Mentor" }];
+        if (permSet.has(PERMISSIONS.ASSIGNED_EXAM_EVALUATE) || permSet.has(PERMISSIONS.ASSIGNED_INTERVIEW_EVALUATE)) {
+          items.push({ path: "/dashboard/evaluator/assignments", icon: <FiCheckSquare />, label: "Assigned Evaluations" });
+        }
+        return items;
+      }
       default:
         return base;
     }
@@ -241,20 +309,25 @@ const DashboardLayout = () => {
   };
 
   const renderDashboard = () => {
-    switch (role) {
-      case "Admin":
+    switch (resolvedCanonicalRole) {
+      case "Super Admin":
         return <AdminDashboard user={user} role={role} />;
-      case "Company":
-      case "Recruiter":
+      case "Recruiter / Company HR":
         return <CompanyDashboard user={user} />;
       case "Student":
         return <StudentDashboard user={user} role={role} />;
-      case "University":
+      case "University Admin":
         return <UniversityDashboard user={user} />;
-      case "College":
+      case "College Admin":
         return <CollegeDashboard user={user} />;
-      case "TPO":
+      case "TPO / Placement Officer":
         return <TpoDashboard user={user} />;
+      case "Academic & Training Coordinator":
+        return <AcademicCoordinatorDashboard permissions={effectivePermissions} scope={userScope} />;
+      case "Evaluator & Mentor":
+        return <EvaluatorMentorDashboard permissions={effectivePermissions} scope={userScope} />;
+      case "Department Placement Coordinator":
+        return <DepartmentCoordinatorDashboard permissions={effectivePermissions} scope={userScope} />;
       default:
         return (
           <div className="text-center py-10 bg-white rounded-xl shadow-sm border border-gray-200 p-6 max-w-md mx-auto mt-10">
@@ -270,6 +343,9 @@ const DashboardLayout = () => {
       const { data } = await customFetch.get("/login/current-user");
       setUser(data.user);
       setRole(data.role);
+      setCanonicalRole(data.canonicalRole || normalizeRole(data.role) || data.role);
+      setUserPermissions(Array.isArray(data.permissions) ? data.permissions : []);
+      setUserScope(data.scope && typeof data.scope === "object" ? data.scope : {});
       setRecruiterMemberships(data.recruiterMemberships || []);
       if (data.activeCompanyId) {
         setActiveCompanyId(data.activeCompanyId);
@@ -442,7 +518,19 @@ const DashboardLayout = () => {
             {location.pathname === "/dashboard" || location.pathname === "/dashboard/" ? (
               renderDashboard()
             ) : (
-              <Outlet context={{ user, role, reloadUser, activeCompanyId, recruiterMemberships }} />
+              <Outlet
+                context={{
+                  user,
+                  role,
+                  canonicalRole: resolvedCanonicalRole,
+                  permissions: effectivePermissions,
+                  scope: userScope,
+                  loading,
+                  reloadUser,
+                  activeCompanyId,
+                  recruiterMemberships,
+                }}
+              />
             )}
           </Suspense>
         </main>

@@ -187,6 +187,24 @@ const PaperSchema = new mongoose.Schema(
       enum: ["in_progress", "submitted", "auto_submitted", "evaluated"],
       default: "in_progress",
     },
+    is_archived: {
+      type: Boolean,
+      default: false,
+    },
+    archived_at: {
+      type: Date,
+      default: null,
+    },
+    archived_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    archive_reason: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 500,
+    },
     // S7-04 Coding Round Drafts & Submissions
     code_drafts: [
       {

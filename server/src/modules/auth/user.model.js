@@ -1,4 +1,8 @@
 import mongoose from "mongoose";
+import {
+  LEGACY_TO_CANONICAL_ROLE,
+  normalizeRole,
+} from "../../rbac/roleRegistry.js";
 
 export const normalizeUserEmail = (email) => {
   if (typeof email !== "string") return "";
@@ -47,8 +51,59 @@ const PlatformUserSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["Recruiter"],
+      enum: Object.keys(LEGACY_TO_CANONICAL_ROLE),
       default: "Recruiter",
+    },
+    canonical_role: {
+      type: String,
+      default: null,
+    },
+    legacy_role: {
+      type: String,
+      default: null,
+    },
+    permissions: {
+      type: [String],
+      default: [],
+    },
+    university_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_university",
+      default: null,
+    },
+    college_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_college",
+      default: null,
+    },
+    department_ids: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "tbl_branch",
+      default: [],
+    },
+    assigned_batches: {
+      type: [String],
+      default: [],
+    },
+    assigned_student_ids: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "tbl_student",
+      default: [],
+    },
+    assigned_exam_ids: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "tbl_exam",
+      default: [],
+    },
+    assigned_interview_ids: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "tbl_interview",
+      default: [],
+    },
+    migration_meta: {
+      migrated_from_role: { type: String, default: null },
+      migrated_at: { type: Date, default: null },
+      migration_id: { type: String, default: null },
     },
     profile_image: {
       type: String,
@@ -79,6 +134,42 @@ const PlatformUserSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       default: null,
     },
+    provisioning_mode: {
+      type: String,
+      enum: ["DIRECT_PASSWORD", "INVITATION", "LEGACY_MIGRATION"],
+      default: "DIRECT_PASSWORD",
+    },
+    invite_token_hash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    invite_expires_at: {
+      type: Date,
+      default: null,
+    },
+    invite_used_at: {
+      type: Date,
+      default: null,
+    },
+    invite_sent_at: {
+      type: Date,
+      default: null,
+    },
+    status_reason: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
+    },
+    status_updated_at: {
+      type: Date,
+      default: null,
+    },
+    status_updated_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
   },
   { timestamps: true },
 );
@@ -88,6 +179,15 @@ PlatformUserSchema.pre("validate", function normalizeFields(next) {
     const norm = normalizeUserEmail(this.email);
     this.email = norm;
     this.normalized_email = norm;
+  }
+  if (this.role) {
+    const canonical = normalizeRole(this.role);
+    if (canonical) {
+      this.canonical_role = canonical;
+      if (!this.legacy_role && canonical !== this.role) {
+        this.legacy_role = this.role;
+      }
+    }
   }
   next();
 });

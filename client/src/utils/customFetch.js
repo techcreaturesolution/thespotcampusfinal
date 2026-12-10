@@ -109,6 +109,15 @@ customFetch.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       localStorage.removeItem("token");
     }
+    if (
+      error.response &&
+      error.response.status === 403 &&
+      (error.response.data?.requiresSubscription || error.response.data?.error === "payment_required")
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("subscription:required", { detail: error.response.data })
+      );
+    }
     return Promise.reject(error);
   }
 );

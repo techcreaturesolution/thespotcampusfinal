@@ -4,6 +4,22 @@ import TestAttempt from "../mocktest/testattempt.model.js";
 import StudentProgress from "../progress/studentprogress.model.js";
 import { StatusCodes } from "http-status-codes";
 
+const sanitizeChallengeQuestions = (questions) => {
+  if (!Array.isArray(questions)) return [];
+  return questions.map((q) => {
+    const obj = typeof q.toObject === "function" ? q.toObject() : { ...q };
+    delete obj.correct_option_index;
+    delete obj.explanation;
+    if (Array.isArray(obj.options)) {
+      obj.options = obj.options.map((opt) => ({
+        _id: opt._id,
+        text: opt.text,
+      }));
+    }
+    return obj;
+  });
+};
+
 // Get or generate today's challenge
 export const getTodayChallenge = async (req, res) => {
   const today = new Date().toISOString().split("T")[0];
@@ -43,12 +59,28 @@ export const getTodayChallenge = async (req, res) => {
     status: "completed",
   });
 
-  res.status(StatusCodes.OK).json({ challenge, already_completed: !!existingAttempt, attempt: existingAttempt });
+  const challengeObj = challenge.toObject ? challenge.toObject() : { ...challenge };
+  if (!existingAttempt) {
+    challengeObj.questions = sanitizeChallengeQuestions(challengeObj.questions);
+  }
+
+  res.status(StatusCodes.OK).json({ challenge: challengeObj, already_completed: !!existingAttempt, attempt: existingAttempt });
 };
 
 // Submit daily challenge
 export const submitDailyChallenge = async (req, res) => {
   const { answers, time_taken_seconds } = req.body;
+  if (
+    req.body?.score !== undefined ||
+    req.body?.marks !== undefined ||
+    req.body?.accuracy !== undefined ||
+    (Array.isArray(answers) && answers.some((a) => a && (a.is_correct !== undefined || a.marks !== undefined)))
+  ) {
+    return res.status(StatusCodes.FORBIDDEN).json({
+      msg: "Client-provided grading fields are forbidden",
+      code: "GRADING_TAMPER_BLOCKED",
+    });
+  }
   const studentId = req.user.userId;
   const today = new Date().toISOString().split("T")[0];
 

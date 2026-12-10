@@ -166,6 +166,13 @@ function companyBelongsToInstitute(company, instituteId) {
   ) {
     return true;
   }
+  const isUnscopedApprovedPlatformCompany =
+    !company.institute_id &&
+    (!Array.isArray(company.institute_ids) || company.institute_ids.length === 0) &&
+    company.company_verified === "Approved";
+  if (isUnscopedApprovedPlatformCompany) {
+    return true;
+  }
   return false;
 }
 
@@ -218,7 +225,7 @@ async function validateCompanyAndJobReferences({
     ? await tbl_company
         .findById(companyId)
         .select(
-          "_id company_name display_name lifecycle_status company_status is_deleted institute_id institute_ids",
+          "_id company_name display_name lifecycle_status company_status company_verified is_deleted institute_id institute_ids",
         )
         .lean()
     : null;

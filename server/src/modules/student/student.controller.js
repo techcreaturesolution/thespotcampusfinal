@@ -131,6 +131,9 @@ export const createStudent = async (req, res) => {
 export const getStudent = async (req, res) => {
   try {
     const { id } = req.params;
+    if (req.user?.role === "Student" && req.user.userId !== id) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Access denied: cannot view another student's profile" });
+    }
     const student = await tbl_student
       .findById(id)
       .populate("college_id")

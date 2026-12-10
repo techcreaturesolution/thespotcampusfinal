@@ -37,7 +37,7 @@ export default function CompanyMockTemplateManager() {
       const [tplRes, anaRes, compRes] = await Promise.allSettled([
         customFetch.get(`/company-mock-templates?${params.toString()}`),
         customFetch.get("/company-mock-templates/analytics"),
-        customFetch.get("/companies?limit=100"),
+        customFetch.get("/companies?limit=50"),
       ]);
       if (tplRes.status === "fulfilled") {
         setTemplates(tplRes.value.data?.templates || []);

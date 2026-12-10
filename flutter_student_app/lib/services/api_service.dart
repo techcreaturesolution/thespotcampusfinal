@@ -92,6 +92,18 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> put(
+      String endpoint, Map<String, dynamic> body) async {
+    try {
+      final response = await _dio.put(endpoint, data: body);
+      return response.data is String
+          ? jsonDecode(response.data)
+          : response.data;
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Future<Map<String, dynamic>> patch(
       String endpoint, Map<String, dynamic> body) async {
     try {

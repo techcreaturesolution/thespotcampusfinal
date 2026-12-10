@@ -63,6 +63,10 @@ class _PreparationDashboardScreenState extends State<PreparationDashboardScreen>
                           _buildSectionTitle(Icons.layers, 'Study Modules', null),
                           const SizedBox(height: 16),
                           _buildModuleGrid(),
+                          const SizedBox(height: 32),
+                          _buildSectionTitle(Icons.rocket_launch_outlined, 'Advanced Practice & Mocks', null),
+                          const SizedBox(height: 16),
+                          _buildAdvancedPracticeGrid(),
                           const SizedBox(height: 40),
                         ],
                       ),
@@ -281,6 +285,31 @@ class _PreparationDashboardScreenState extends State<PreparationDashboardScreen>
       {'icon': Icons.picture_as_pdf, 'title': 'Reading Material', 'route': '/preparation/reading', 'color': const Color(0xFFF59E0B)},
       {'icon': Icons.bolt, 'title': 'Daily Challenge', 'route': '/preparation/daily-challenge', 'color': const Color(0xFFEF4444)},
       {'icon': Icons.trending_up, 'title': 'Performance Analytics', 'route': '/preparation/performance', 'color': const Color(0xFF3B82F6)},
+    ];
+
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 16,
+      mainAxisSpacing: 16,
+      childAspectRatio: 2.1,
+      children: modules.map((m) => _buildModuleCard(m)).toList(),
+    );
+  }
+
+  Widget _buildAdvancedPracticeGrid() {
+    final modules = [
+      {'icon': Icons.dashboard_customize, 'title': 'Practice Hub', 'route': '/preparation/practice-dashboard', 'color': const Color(0xFF4F46E5)},
+      {'icon': Icons.library_books, 'title': 'Test Series', 'route': '/preparation/test-series', 'color': const Color(0xFF7C3AED)},
+      {'icon': Icons.event_available, 'title': 'Scheduled Tests', 'route': '/preparation/scheduled-tests', 'color': const Color(0xFF0284C7)},
+      {'icon': Icons.business_center, 'title': 'Company Mocks', 'route': '/preparation/company-mocks', 'color': const Color(0xFF9333EA)},
+      {'icon': Icons.emoji_events, 'title': 'Mock Campaigns', 'route': '/preparation/mock-campaigns', 'color': const Color(0xFF059669)},
+      {'icon': Icons.task_alt, 'title': 'Assignments', 'route': '/preparation/assignments', 'color': const Color(0xFFD97706)},
+      {'icon': Icons.bar_chart, 'title': 'Section Stats', 'route': '/preparation/section-performance', 'color': const Color(0xFF2563EB)},
+      {'icon': Icons.auto_graph, 'title': 'Improvement', 'route': '/preparation/improvement-reports', 'color': const Color(0xFFDB2777)},
+      {'icon': Icons.history, 'title': 'Practice History', 'route': '/preparation/practice-history', 'color': const Color(0xFF475569)},
+      {'icon': Icons.notifications_active, 'title': 'Test Alerts', 'route': '/preparation/test-notifications', 'color': const Color(0xFFEF4444)},
     ];
 
     return GridView.count(

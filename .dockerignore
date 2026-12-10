@@ -1,0 +1,40 @@
+# Dependencies & Build Caches
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+.cache/
+server/.cache/
+
+# Environment & Secrets
+.env
+.env.*
+server/.env
+server/.env.*
+client/.env
+client/.env.*
+flutter_student_app/.env
+
+# Local Error Logs, Dumps & Temp Artifacts
+*.log
+*.tmp
+*.dump
+logs/
+server/logs/
+server_errors.log
+server/server_errors.log
+hs_err_pid*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Tests & Coverage
+coverage/
+server/tests/
+client/tests/
+flutter_student_app/
+
+# VCS & IDE
+.git/
+.vscode/
+.idea/

@@ -5,7 +5,7 @@ import tbl_jobpost from "../job/job.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
 import crypto from "crypto";
-import { RecruitmentSubscription } from "../subscription/subscription.model.js";
+import { getActiveCompanySubscription } from "../../services/subscription.service.js";
 import { RECRUITER_PERMISSIONS } from "../../utils/constants.js";
 import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
 
@@ -69,13 +69,8 @@ export const scheduleInterview = async (req, res) => {
     const roomId = generateRoomId();
     const meetingLink = `/dashboard/video-interview/${roomId}`;
 
-    // Subscription check & increment
-    const activeSub = await RecruitmentSubscription.findOne({
-      company_id: effectiveCompanyId,
-      status: "Paid",
-      is_active: true,
-      expires_at: { $gt: new Date() },
-    }).populate("plan_id");
+    // Subscription check & increment (centralized)
+    const activeSub = await getActiveCompanySubscription(effectiveCompanyId);
 
     if (activeSub) {
       const maxAllowed = activeSub.plan_id?.features?.max_interviews_per_month || 50;
@@ -138,13 +133,8 @@ export const bulkScheduleInterviews = async (req, res) => {
     const { job_id, round_id, interviews } = req.body;
     const created = [];
 
-    // Subscription check for bulk schedule
-    const activeSub = await RecruitmentSubscription.findOne({
-      company_id: effectiveCompanyId,
-      status: "Paid",
-      is_active: true,
-      expires_at: { $gt: new Date() },
-    }).populate("plan_id");
+    // Subscription check for bulk schedule (centralized)
+    const activeSub = await getActiveCompanySubscription(effectiveCompanyId);
 
     if (activeSub) {
       const maxAllowed = activeSub.plan_id?.features?.max_interviews_per_month || 50;

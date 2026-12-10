@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import dns from "dns";
+import logger from "../utils/logger.js";
 
 // Set DNS servers to Google's public DNS to bypass ISP/IPv6 DNS resolution bugs with MongoDB SRV records
 dns.setServers(["8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1"]);
@@ -16,11 +17,19 @@ mongoose.connection.on('connected', async () => {
 });
 
 mongoose.connection.on('error', (err) => {
-  console.error('❌ MongoDB Connection Error:', err.message);
+  logger.error({
+    module: "database",
+    errorCode: "MONGODB_CONNECTION_ERROR",
+    message: err?.message || "MongoDB connection error",
+  });
 });
 
 mongoose.connection.on('disconnected', () => {
-  console.log('⚠️  MongoDB Disconnected!');
+  logger.warn({
+    module: "database",
+    errorCode: "MONGODB_DISCONNECTED",
+    message: "MongoDB Disconnected",
+  });
 });
 
 // Enhanced MongoDB connection with retry logic

@@ -3,6 +3,7 @@ const router = Router();
 import {
   authenticateUser,
   authorizePermissions,
+  requireSubscriptionFeature,
 } from "../../middleware/authMiddleware.js";
 import { StatusCodes } from "http-status-codes";
 import { listStudentSelectableResumes } from "../resumeVersions/jobResumeConfig.service.js";
@@ -30,10 +31,10 @@ import {
 
 // Student list & register
 router.route("/")
-  .get(getAllStudents)
+  .get(authenticateUser, authorizePermissions("Admin", "College", "University", "TPO"), getAllStudents)
   .post(uploadProfileImage, validateUploadedFile, studentValidation, createStudent);
 
-router.patch("/:id/verify", authenticateUser, verifyStudent);
+router.patch("/:id/verify", authenticateUser, authorizePermissions("Admin", "College", "TPO"), verifyStudent);
 
 // S6-02: Selectable resumes list for authenticated student
 router.get(
@@ -46,17 +47,19 @@ router.get(
   },
 );
 
+const requireCvSub = requireSubscriptionFeature("cv_builder_enabled", { exemptRoles: ["Admin"] });
+
 // Student Resume/CV builder endpoints  
 router.route("/resume/me")
-  .get(authenticateUser, getResume)
-  .post(authenticateUser, uploadResume, validateUploadedFile, saveResume);
-router.post("/resume/ai-summaries", authenticateUser, generateAiSummaries);
+  .get(authenticateUser, requireCvSub, getResume)
+  .post(authenticateUser, requireCvSub, uploadResume, validateUploadedFile, saveResume);
+router.post("/resume/ai-summaries", authenticateUser, requireCvSub, generateAiSummaries);
 
 // Student CRUD by ID
 router
   .route("/:id")
-  .get(getStudent)
-  .patch(authenticateUser, uploadProfileImage, validateUploadedFile, updateStudent)
-  .delete(authenticateUser, deleteStudent);
+  .get(authenticateUser, authorizePermissions("Admin", "College", "University", "TPO", "Student"), getStudent)
+  .patch(authenticateUser, authorizePermissions("Admin", "College", "TPO", "Student"), uploadProfileImage, validateUploadedFile, updateStudent)
+  .delete(authenticateUser, authorizePermissions("Admin"), deleteStudent);
 
 export default router;

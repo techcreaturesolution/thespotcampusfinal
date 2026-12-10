@@ -10,29 +10,29 @@ import { StatusCodes } from "http-status-codes";
 import { NotFoundError, BadRequestError } from "../../errors/customErrors.js";
 import cloudinary from "cloudinary";
 import { promises as fs } from "fs";
+import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
+import { extractUserPermissions, extractUserScope } from "../../rbac/rbac.service.js";
 
 export const getCurrentUser = async (req, res) => {
   try {
     const { userId, role } = req.user;
+    const canonicalRole = normalizeRole(req.user.canonicalRole || role) || role;
     let user;
 
-    switch (role) {
-      case "Admin":
+    switch (canonicalRole) {
+      case CANONICAL_ROLES.SUPER_ADMIN:
         user = await tbl_admin.findById(userId);
         break;
-      case "Student":
+      case CANONICAL_ROLES.STUDENT:
         user = await tbl_student.findById(userId).populate("college_id university_id degree_id branch_id");
         break;
-      case "Company":
-        user = await tbl_company.findById(userId);
-        break;
-      case "College":
+      case CANONICAL_ROLES.COLLEGE_ADMIN:
         user = await tbl_college.findById(userId);
         break;
-      case "University":
+      case CANONICAL_ROLES.UNIVERSITY_ADMIN:
         user = await tbl_university.findById(userId);
         break;
-      case "TPO":
+      case CANONICAL_ROLES.TPO_PLACEMENT_OFFICER:
         user = await tbl_tpo.findById(userId)
           .populate({
             path: "tpo_college_id",
@@ -40,7 +40,11 @@ export const getCurrentUser = async (req, res) => {
           })
           .populate("tpo_degree_id");
         break;
-      case "Recruiter": {
+      case CANONICAL_ROLES.RECRUITER_COMPANY_HR: {
+        if (role === "Company") {
+          user = await tbl_company.findById(userId);
+          break;
+        }
         user = await tbl_user.findById(userId);
         if (user) {
           const memberships = await tbl_company_recruiter
@@ -73,12 +77,20 @@ export const getCurrentUser = async (req, res) => {
           return res.status(StatusCodes.OK).json({
             user,
             role,
+            canonicalRole,
+            permissions: extractUserPermissions(user, role),
+            scope: extractUserScope(user),
             activeCompanyId,
             recruiterMemberships: activeMemberships,
           });
         }
         break;
       }
+      case CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR:
+      case CANONICAL_ROLES.ACADEMIC_TRAINING_COORDINATOR:
+      case CANONICAL_ROLES.EVALUATOR_MENTOR:
+        user = await tbl_user.findById(userId);
+        break;
       default:
         return res
           .status(StatusCodes.BAD_REQUEST)
@@ -88,7 +100,13 @@ export const getCurrentUser = async (req, res) => {
     if (!user) {
       return res.status(StatusCodes.NOT_FOUND).json({ msg: "User not found" });
     }
-    res.status(StatusCodes.OK).json({ user, role });
+    res.status(StatusCodes.OK).json({
+      user,
+      role,
+      canonicalRole,
+      permissions: extractUserPermissions(user, role),
+      scope: extractUserScope(user),
+    });
   } catch (error) {
     res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }

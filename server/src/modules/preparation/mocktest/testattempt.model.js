@@ -22,6 +22,18 @@ const AnswerSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  marked_for_review: {
+    type: Boolean,
+    default: false,
+  },
+  client_seq: {
+    type: Number,
+    default: 0,
+  },
+  updated_at: {
+    type: Date,
+    default: Date.now,
+  },
 }, { _id: false });
 
 const TestAttemptSchema = new mongoose.Schema(
@@ -84,11 +96,50 @@ const TestAttemptSchema = new mongoose.Schema(
       enum: ["in_progress", "completed", "abandoned"],
       default: "in_progress",
     },
+    evaluation_status: {
+      type: String,
+      enum: ["pending", "evaluated", "released"],
+      default: "evaluated",
+    },
+    evaluated_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    evaluated_at: {
+      type: Date,
+      default: null,
+    },
+    evaluator_remarks: {
+      type: String,
+      default: "",
+      maxlength: 2000,
+    },
     started_at: {
       type: Date,
       default: Date.now,
     },
+    expires_at: {
+      type: Date,
+      default: null,
+    },
     completed_at: {
+      type: Date,
+      default: null,
+    },
+    auto_submitted: {
+      type: Boolean,
+      default: false,
+    },
+    submission_reason: {
+      type: String,
+      enum: ["manual", "timeout", "auto_worker", ""],
+      default: "",
+    },
+    last_question_index: {
+      type: Number,
+      default: 0,
+    },
+    last_saved_at: {
       type: Date,
       default: null,
     },
@@ -100,5 +151,6 @@ TestAttemptSchema.index({ student_id: 1, test_type: 1 });
 TestAttemptSchema.index({ student_id: 1, mock_test_id: 1 });
 TestAttemptSchema.index({ student_id: 1, status: 1 });
 TestAttemptSchema.index({ student_id: 1, createdAt: -1 });
+TestAttemptSchema.index({ status: 1, expires_at: 1 });
 
 export default mongoose.models.tbl_prep_testattempt || mongoose.model("tbl_prep_testattempt", TestAttemptSchema);

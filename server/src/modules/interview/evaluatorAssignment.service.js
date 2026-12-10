@@ -24,12 +24,21 @@ import {
 
 const ELIGIBLE_EVALUATOR_ROLES = new Set([
   "Admin",
+  "Super Admin",
   "TPO",
+  "TPO / Placement Officer",
   "College",
+  "College Admin",
   "Company",
   "Recruiter",
+  "Recruiter / Company HR",
   "Evaluator",
+  "Mentor",
+  "Evaluator & Mentor",
   "Faculty",
+  "Trainer",
+  "Exam Coordinator",
+  "Academic & Training Coordinator",
 ]);
 
 const ACTIVE_ASSIGNMENT_STATUSES = [

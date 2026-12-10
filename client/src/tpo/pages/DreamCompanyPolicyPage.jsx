@@ -55,13 +55,14 @@ export default function DreamCompanyPolicyPage() {
         customFetch.get("/placement-policy"),
         customFetch.get("/placement-policy/companies"),
         customFetch.get("/placement-policy/report"),
-        customFetch.get("/company-master?limit=100").catch(() => ({ data: { items: [] } })),
+        customFetch.get("/companies?limit=50").catch(() => ({ data: { items: [] } })),
       ]);
       const polList = Array.isArray(polRes?.data?.items) ? polRes.data.items : [];
       setPolicies(polList);
       setDreamCompanies(Array.isArray(dcRes?.data?.items) ? dcRes.data.items : []);
       setReport(repRes?.data?.report || null);
-      setCompaniesMaster(Array.isArray(compRes?.data?.items) ? compRes.data.items : []);
+      const compList = compRes?.data?.items || compRes?.data?.companies;
+      setCompaniesMaster(Array.isArray(compList) ? compList : []);
       if (polList[0]?._id && !assignForm.policy_id) {
         setAssignForm((prev) => ({ ...prev, policy_id: polList[0]._id }));
       }

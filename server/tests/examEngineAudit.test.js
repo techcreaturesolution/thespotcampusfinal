@@ -18,6 +18,7 @@ const originals = {
   questionFind: Question.find,
   attemptFindOne: TestAttempt.findOne,
   attemptFindById: TestAttempt.findById,
+  attemptFindOneAndUpdate: TestAttempt.findOneAndUpdate,
   attemptCreate: TestAttempt.create,
   progressFindOne: StudentProgress.findOne,
   progressCreate: StudentProgress.create,
@@ -29,6 +30,7 @@ afterEach(() => {
   Question.find = originals.questionFind;
   TestAttempt.findOne = originals.attemptFindOne;
   TestAttempt.findById = originals.attemptFindById;
+  TestAttempt.findOneAndUpdate = originals.attemptFindOneAndUpdate;
   TestAttempt.create = originals.attemptCreate;
   StudentProgress.findOne = originals.progressFindOne;
   StudentProgress.create = originals.progressCreate;
@@ -146,6 +148,11 @@ describe("S10-01 Existing Exam Engine Audit & Security Verification", () => {
     };
 
     TestAttempt.findById = async () => attemptDoc;
+    TestAttempt.findOneAndUpdate = async (_filter, update) => {
+      saved = true;
+      Object.assign(attemptDoc, update.$set);
+      return attemptDoc;
+    };
     MockTest.findById = async () => ({
       _id: mockTestId,
       duration_minutes: 30,

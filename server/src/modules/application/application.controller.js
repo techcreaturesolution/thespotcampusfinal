@@ -4,6 +4,7 @@ import tbl_student from "../student/student.model.js";
 import tbl_exam from "../exam/exam.model.js";
 import tbl_jobpost from "../job/job.model.js";
 import tbl_payment from "../subscription/payment.model.js";
+import { getActiveStudentSubscription } from "../../services/subscription.service.js";
 import tbl_tpo from "../tpo/tpo.model.js";
 import tbl_resume from "../student/resume.model.js";
 import ResumeVersion from "../resumeVersions/resumeVersion.model.js";
@@ -12,6 +13,8 @@ import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
 import { PLACEMENT_DRIVE_STATUS, RECRUITER_PERMISSIONS } from "../../utils/constants.js";
 import { resolveCompanyRecruitmentActor } from "../../utils/recruiterUtils.js";
+import { CANONICAL_ROLES, PERMISSIONS, normalizeRole } from "../../rbac/roleRegistry.js";
+import { hasAllPermissions } from "../../rbac/rbac.service.js";
 import {
   assertStudentInJobInstituteScope,
   resolveCanonicalStudentInstituteId,
@@ -196,17 +199,12 @@ export const createApplication = async (req, res) => {
       });
     }
 
-    // Check if the student has an active paid subscription plan
-    const now = new Date();
-    const activePayment = await tbl_payment.findOne({
-      user_id: req.user.userId,
-      status: "Paid",
-      expires_at: { $gt: now },
-    });
-
-    if (!activePayment) {
+    // Check if the student has an active paid subscription plan (centralized)
+    const subCheck = await getActiveStudentSubscription(req.user.userId);
+    if (!subCheck.active) {
       return res.status(StatusCodes.FORBIDDEN).json({
         error: "payment_required",
+        requiresSubscription: true,
         msg: "An active student plan subscription is required to apply for job openings.",
       });
     }
@@ -239,7 +237,7 @@ export const createApplication = async (req, res) => {
         eligibility_status: autoEligibility.overridden ? "OVERRIDDEN" : "ELIGIBLE",
         eligibility_rule_version:
           autoEligibility.rules_version ?? autoEligibility.ruleSetVersion ?? null,
-        eligibility_evaluated_at: autoEligibility.evaluatedAt || now,
+        eligibility_evaluated_at: autoEligibility.evaluatedAt || new Date(),
         eligibility_evaluation_id: autoEligibility.resultId || null,
         resume_id: resolvedResumeId,
         resume_source_type: resumeSnapshot.source_type || null,
@@ -443,42 +441,90 @@ export const getApplicationEligibilityPreview = async (req, res) => {
   }
 };
 
+const PROTECTED_APPLICATION_FIELDS = new Set([
+  "_id",
+  "student_id",
+  "studentId",
+  "job_id",
+  "jobId",
+  "company_id",
+  "companyId",
+  "institute_id",
+  "instituteId",
+  "college_id",
+  "collegeId",
+  "university_id",
+  "universityId",
+  "placement_drive_id",
+  "eligibility_status",
+  "eligibility_rule_version",
+  "eligibility_evaluated_at",
+  "eligibility_evaluation_id",
+  "application_owner",
+  "selection_result",
+  "offer_status",
+  "withdrawn_at",
+  "withdrawn_by",
+  "status_version",
+  "resume_id",
+  "resume_version_id",
+  "resume_snapshot",
+  "created_by",
+  "updated_by",
+]);
+
+const TERMINAL_APPLICATION_STATUSES = new Set(["WITHDRAWN", "REJECTED", "SELECTED"]);
+
 export const updateApplication = async (req, res) => {
   try {
     const { id } = req.params;
-    const application = await tbl_application.findById(id).populate("job_id");
-    if (!application) throw new NotFoundError(`No application with id: ${id}`);
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(StatusCodes.BAD_REQUEST).json({ error: "Invalid application ID" });
+    }
 
     const user = req.user;
-    if (!user) {
+    if (!user || !user.userId) {
       return res.status(StatusCodes.UNAUTHORIZED).json({ error: "Authentication required" });
     }
 
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const attemptedProtected = Object.keys(body).filter((k) => PROTECTED_APPLICATION_FIELDS.has(k));
+    if (attemptedProtected.length > 0) {
+      return res.status(StatusCodes.FORBIDDEN).json({
+        error: `Modification of protected field(s) is forbidden: ${attemptedProtected.join(", ")}`,
+        code: "MASS_ASSIGNMENT_BLOCKED",
+      });
+    }
+
+    const application = await tbl_application.findById(id).populate("job_id");
+    if (!application) throw new NotFoundError(`No application with id: ${id}`);
+
+    const canonicalRole = normalizeRole(user.canonicalRole || user.role);
     const updates = {};
 
-    if (user.role === "Student") {
+    if (canonicalRole === CANONICAL_ROLES.STUDENT) {
       // Validate application ownership: Student can only update their own application
-      if (application.student_id.toString() !== user.userId) {
+      if (!application.student_id || String(application.student_id) !== String(user.userId)) {
         return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cannot modify another student's application" });
       }
-      // Restrict fields a student can modify (prevent mass assignment)
-      if (req.body.student_decision !== undefined) {
-        updates.student_decision = req.body.student_decision;
+      const currentCanonical = String(application.canonical_status || "APPLIED").toUpperCase();
+      if (TERMINAL_APPLICATION_STATUSES.has(currentCanonical)) {
+        return res.status(StatusCodes.CONFLICT).json({
+          error: `Application cannot be modified in terminal status '${currentCanonical}'`,
+        });
       }
-      if (req.body.student_reason !== undefined) {
-        updates.student_reason = req.body.student_reason;
-      }
+
       const studentReqStatus = String(
-        req.body.canonical_status || req.body.newStatus || req.body.status || "",
+        body.canonical_status || body.newStatus || body.status || "",
       )
         .trim()
         .toUpperCase();
-      if (studentReqStatus === "WITHDRAWN" || req.body.round_status === "withdrawn") {
+      if (studentReqStatus === "WITHDRAWN" || body.round_status === "withdrawn") {
         const wResult = await withdrawStudentApplication({
           applicationId: id,
           actor: user,
-          reason: req.body.reason || req.body.student_reason || null,
-          body: req.body || {},
+          reason: body.reason || body.student_reason || null,
+          body,
         });
         return res.status(StatusCodes.OK).json(wResult);
       } else if (studentReqStatus) {
@@ -486,29 +532,45 @@ export const updateApplication = async (req, res) => {
           error: "Students can only withdraw their application",
         });
       }
-    } else if (user.role === "Company" || user.role === "Recruiter") {
+
+      if (body.student_decision !== undefined) {
+        updates.student_decision = String(body.student_decision).trim().slice(0, 100);
+      }
+      if (body.student_reason !== undefined) {
+        updates.student_reason = String(body.student_reason).trim().slice(0, 1000);
+      }
+    } else if (canonicalRole === CANONICAL_ROLES.RECRUITER_COMPANY_HR) {
       const ctx = await resolveCompanyRecruitmentActor(user, {
         requiredPermission: RECRUITER_PERMISSIONS.MANAGE_APPLICATIONS,
         mode: "write",
       });
-      // Validate company ownership: Job must belong to the requesting company
-      const companyId = application.job_id?.job_company_id?.toString() || application.job_id?.toString();
-      if (companyId !== ctx.effectiveCompanyId) {
-        return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cannot modify applications for jobs belonging to another company" });
+      const rawJobCompany =
+        application.job_id?.job_company_id?._id ||
+        application.job_id?.job_company_id ||
+        null;
+      const companyId = rawJobCompany ? String(rawJobCompany) : null;
+      if (!companyId || companyId !== ctx.effectiveCompanyId) {
+        return res.status(StatusCodes.FORBIDDEN).json({
+          error: "Access denied: cannot modify applications for jobs belonging to another company",
+        });
       }
-      // Restrict fields a company can modify
-      if (req.body.canonical_status !== undefined) updates.canonical_status = req.body.canonical_status;
-      if (req.body.newStatus !== undefined) updates.newStatus = req.body.newStatus;
-      if (req.body.status !== undefined) updates.status = req.body.status;
-      if (req.body.application_status !== undefined) updates.application_status = req.body.application_status;
-      if (req.body.application_current_status !== undefined) updates.application_current_status = req.body.application_current_status;
-      if (req.body.company_reason !== undefined) updates.company_reason = req.body.company_reason;
-      if (req.body.current_round !== undefined) updates.current_round = req.body.current_round;
-      if (req.body.total_rounds !== undefined) updates.total_rounds = req.body.total_rounds;
-      if (req.body.round_status !== undefined) updates.round_status = req.body.round_status;
-      if (req.body.final_result !== undefined) updates.final_result = req.body.final_result;
-    } else if (user.role === "Admin") {
-      const allowedAdminFields = [
+      const allowlist = [
+        "canonical_status",
+        "newStatus",
+        "status",
+        "application_status",
+        "application_current_status",
+        "company_reason",
+        "current_round",
+        "total_rounds",
+        "round_status",
+        "final_result",
+      ];
+      for (const f of allowlist) {
+        if (body[f] !== undefined) updates[f] = body[f];
+      }
+    } else if (canonicalRole === CANONICAL_ROLES.SUPER_ADMIN) {
+      const allowlist = [
         "canonical_status",
         "newStatus",
         "status",
@@ -522,30 +584,53 @@ export const updateApplication = async (req, res) => {
         "round_status",
         "final_result",
       ];
-      allowedAdminFields.forEach((f) => {
-        if (req.body[f] !== undefined) updates[f] = req.body[f];
-      });
-    } else if (user.role === "College" || user.role === "TPO") {
-      // Validate institutional access
-      const student = await tbl_student.findById(application.student_id);
-      if (!student) {
+      for (const f of allowlist) {
+        if (body[f] !== undefined) updates[f] = body[f];
+      }
+    } else if (
+      canonicalRole === CANONICAL_ROLES.COLLEGE_ADMIN ||
+      canonicalRole === CANONICAL_ROLES.TPO_PLACEMENT_OFFICER ||
+      canonicalRole === CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR
+    ) {
+      const student = await tbl_student
+        .findById(application.student_id)
+        .select("_id institute_id college_id degree_id branch_id is_deleted")
+        .lean();
+      if (!student || student.is_deleted) {
         return res.status(StatusCodes.NOT_FOUND).json({ error: "Student associated with application not found" });
       }
       const studentInstituteId = resolveCanonicalStudentInstituteId(student);
-      if (user.role === "College" && studentInstituteId !== String(user.userId)) {
+      if (canonicalRole === CANONICAL_ROLES.COLLEGE_ADMIN && studentInstituteId !== String(user.userId)) {
         return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: student does not belong to your institute" });
       }
-      if (user.role === "TPO") {
+      if (canonicalRole === CANONICAL_ROLES.TPO_PLACEMENT_OFFICER) {
         const tpo = await tbl_tpo.findById(user.userId);
         const tpoInstituteId = resolveCanonicalTpoInstituteId(tpo);
         if (!tpo || !tpoInstituteId || studentInstituteId !== tpoInstituteId) {
           return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: student does not belong to your institution" });
         }
+        if (tpo.tpo_degree_id && student.degree_id && String(tpo.tpo_degree_id) !== String(student.degree_id)) {
+          return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: student does not belong to your assigned degree" });
+        }
       }
-      if (req.body.canonical_status !== undefined) updates.canonical_status = req.body.canonical_status;
-      if (req.body.newStatus !== undefined) updates.newStatus = req.body.newStatus;
-      if (req.body.status !== undefined) updates.status = req.body.status;
-      if (req.body.application_status !== undefined) updates.application_status = req.body.application_status;
+      if (canonicalRole === CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR) {
+        if (!hasAllPermissions(user.permissions || [], [PERMISSIONS.DEPARTMENT_DRIVE_COORDINATE])) {
+          return res.status(StatusCodes.FORBIDDEN).json({ error: "Missing DEPARTMENT_DRIVE_COORDINATE permission" });
+        }
+        const actorCollegeId = user.scope?.collegeId ? String(user.scope.collegeId) : null;
+        if (!actorCollegeId || studentInstituteId !== actorCollegeId) {
+          return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cross-college access denied" });
+        }
+        const deptIds = Array.isArray(user.scope?.departmentIds) ? user.scope.departmentIds.map(String) : [];
+        const stuBranch = student.branch_id ? String(student.branch_id) : null;
+        if (!stuBranch || !deptIds.includes(stuBranch)) {
+          return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied: cross-department access denied" });
+        }
+      }
+      const instAllowlist = ["canonical_status", "newStatus", "status", "application_status"];
+      for (const f of instAllowlist) {
+        if (body[f] !== undefined) updates[f] = body[f];
+      }
     } else {
       return res.status(StatusCodes.FORBIDDEN).json({ error: "Access denied" });
     }
@@ -559,9 +644,9 @@ export const updateApplication = async (req, res) => {
       const sResult = await shortlistApplication({
         applicationId: id,
         actor: user,
-        reason: req.body.reason || req.body.company_reason || null,
-        revalidateEligibility: req.body.revalidateEligibility !== false,
-        body: req.body || {},
+        reason: body.reason || body.company_reason || null,
+        revalidateEligibility: body.revalidateEligibility !== false,
+        body,
       });
       return res.status(StatusCodes.OK).json(sResult);
     }
@@ -571,9 +656,8 @@ export const updateApplication = async (req, res) => {
         application,
         targetStatus: targetCanonicalStatus,
         actor: user,
-        reason:
-          req.body.reason || req.body.company_reason || req.body.student_reason || null,
-        comment: req.body.comment || null,
+        reason: body.reason || body.company_reason || body.student_reason || null,
+        comment: body.comment || null,
         extraUpdates,
         source: "API",
       });
@@ -584,7 +668,40 @@ export const updateApplication = async (req, res) => {
       });
     }
 
-    const updatedApplication = await tbl_application.findByIdAndUpdate(id, updates, { new: true });
+    // Prevent non-transition updates on terminal applications
+    const currentStatus = String(application.canonical_status || "APPLIED").toUpperCase();
+    if (TERMINAL_APPLICATION_STATUSES.has(currentStatus) && canonicalRole !== CANONICAL_ROLES.SUPER_ADMIN) {
+      return res.status(StatusCodes.CONFLICT).json({
+        error: `Cannot update fields when application is in terminal status '${currentStatus}'`,
+      });
+    }
+
+    // Atomic optimistic-concurrency update + audit log
+    const updatedApplication = await tbl_application.findOneAndUpdate(
+      { _id: id, status_version: application.status_version ?? 0 },
+      { $set: updates },
+      { new: true },
+    );
+    if (!updatedApplication) {
+      return res.status(StatusCodes.CONFLICT).json({
+        error: "Concurrent modification detected. Please refresh and try again.",
+      });
+    }
+
+    recordAuditLog({
+      actorId: user.userId,
+      actorRole: canonicalRole || user.role,
+      targetUserId: application.student_id || user.userId,
+      targetModel: "tbl_application",
+      targetId: application._id,
+      companyId: application.job_id?.job_company_id || null,
+      instituteId: application.institute_id || null,
+      action: "APPLICATION_UPDATED",
+      relatedEntityType: "tbl_application",
+      relatedEntityId: application._id,
+      newValues: updates,
+    }).catch(() => {});
+
     res.status(StatusCodes.OK).json({ msg: "Application updated", application: updatedApplication });
   } catch (error) {
     res.status(error.statusCode || StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
