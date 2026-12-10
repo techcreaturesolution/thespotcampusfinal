@@ -227,7 +227,7 @@ const compileHtmlTemplate = (html, css, resumeData, student) => {
 
 const ResumeBuilder = () => {
   const { user } = useOutletContext() || {};
-  const navigate = useNavigate();
+  const _navigate = useNavigate();
 
   // Subscription State
   const [checkingSubscription, setCheckingSubscription] = useState(true);
@@ -1725,9 +1725,6 @@ const ResumeBuilder = () => {
 const LocalResumePreview = ({ data, user }) => {
   const {
     punch_line,
-    linkedin,
-    github,
-    portfolio,
     education = [],
     experience = [],
     projects = [],

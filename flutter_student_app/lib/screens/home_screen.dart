@@ -421,7 +421,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   Text(
                     _getGreeting(),
                     style: TextStyle(
-                        color: Colors.white.withOpacity(0.9),
+                        color: Colors.white.withValues(alpha: 0.9),
                         fontSize: 14,
                         fontWeight: FontWeight.w500),
                   ),
@@ -443,9 +443,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withOpacity(0.5)),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
                         ),
                         child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 20),
                       ),
@@ -509,7 +509,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 20,
               offset: const Offset(0, 10)),
         ],
@@ -904,7 +904,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: col.withOpacity(0.1),
+                              color: col.withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(Icons.book, size: 16, color: col),
@@ -928,7 +928,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         child: LinearProgressIndicator(
                           value: val,
                           minHeight: 4,
-                          backgroundColor: col.withOpacity(0.1),
+                          backgroundColor: col.withValues(alpha: 0.1),
                           valueColor: AlwaysStoppedAnimation<Color>(col),
                         ),
                       ),
@@ -968,7 +968,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: const Color(0xFFF97316).withOpacity(0.3), blurRadius: 16, offset: const Offset(0, 8))
+          BoxShadow(color: const Color(0xFFF97316).withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 8))
         ],
       ),
       child: Column(
@@ -984,7 +984,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           const SizedBox(height: 12),
           const Text('Today\'s Challenge', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          Text('Solve 50 Questions &\nImprove Accuracy!', style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12)),
+          Text('Solve 50 Questions &\nImprove Accuracy!', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12)),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () async {
@@ -1076,7 +1076,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               children: [
                                 CircleAvatar(
                                   radius: 16,
-                                  backgroundColor: _primary.withOpacity(0.1),
+                                  backgroundColor: _primary.withValues(alpha: 0.1),
                                   child: Text(companyName[0].toUpperCase(), style: const TextStyle(color: _primary, fontSize: 12, fontWeight: FontWeight.bold)),
                                 ),
                                 const Spacer(),
@@ -1282,7 +1282,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
             child: Icon(icon, color: color, size: 12),
           ),
           const SizedBox(width: 10),
@@ -1349,7 +1349,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                            color: qa.color.withOpacity(0.1),
+                            color: qa.color.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(qa.icon, color: qa.color, size: 22),
@@ -1395,7 +1395,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           borderRadius: BorderRadius.circular(30),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.08),
+                color: Colors.black.withValues(alpha: 0.08),
                 blurRadius: 20,
                 offset: const Offset(0, 8))
           ],
@@ -1428,7 +1428,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isSelected ? _primary.withOpacity(0.1) : Colors.transparent,
+                  color: isSelected ? _primary.withValues(alpha: 0.1) : Colors.transparent,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Column(
@@ -1483,7 +1483,7 @@ class _MiniStat extends StatelessWidget {
         const SizedBox(width: 4),
         Text(label,
             style:
-                TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 10)),
+                TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10)),
       ],
     );
   }
@@ -1519,7 +1519,7 @@ class _GoalCard extends StatelessWidget {
           border: Border.all(color: Colors.grey.shade100),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 10,
                 offset: const Offset(0, 4))
           ],
@@ -1532,7 +1532,7 @@ class _GoalCard extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                  color: iconColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
               child: Icon(icon, color: iconColor, size: 18),
             ),
             const Spacer(),

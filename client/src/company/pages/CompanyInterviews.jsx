@@ -32,7 +32,7 @@ const CompanyInterviews = () => {
     try {
       const { data } = await customFetch.get("/interviews");
       setInterviews(data.interviews);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load interviews");
     } finally {
       setLoading(false);

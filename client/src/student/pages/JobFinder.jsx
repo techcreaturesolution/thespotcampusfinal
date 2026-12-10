@@ -408,7 +408,10 @@ const StudentJobFinder = () => {
     });
   };
 
-  const citiesForState = form.state ? CITIES_BY_STATE[form.state] || [] : ALL_CITIES;
+  const citiesForState = useMemo(
+    () => (form.state ? CITIES_BY_STATE[form.state] || [] : ALL_CITIES),
+    [form.state]
+  );
 
   const stateOptions = useMemo(() => [
     { value: "", label: "All States across India" },

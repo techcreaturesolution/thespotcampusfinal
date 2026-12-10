@@ -9,7 +9,7 @@ import {
 } from "./aiGovernance.controller.js";
 
 const router = express.Router();
-const ADMIN_ROLES = ["Admin", "TPO", "College"];
+const ADMIN_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
 
 router.route("/features").get(getFeaturesHandler);
 router.route("/usage/me").get(authorizePermissions("Student"), getMyAiUsageHandler);

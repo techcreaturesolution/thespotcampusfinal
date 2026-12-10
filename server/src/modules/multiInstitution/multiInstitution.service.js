@@ -10,8 +10,33 @@ function createHttpError(statusCode, message) {
   return err;
 }
 
+function getRole(user) {
+  return user?.canonicalRole || user?.role || "";
+}
+
+function isAdminRole(user) {
+  return ["Admin", "Super Admin"].includes(getRole(user));
+}
+
+function isCompanyRole(user) {
+  return ["Company", "Recruiter", "Recruiter / Company HR"].includes(getRole(user));
+}
+
+function isCollegeRole(user) {
+  return ["College", "College Admin"].includes(getRole(user));
+}
+
+function getActorId(user) {
+  return user?._id || user?.id || user?.userId;
+}
+
 export function resolveCompanyScope(user) {
-  const companyId = user?.company_id || user?.companyId || null;
+  const companyId =
+    user?.company_id ||
+    user?.companyId ||
+    user?.scope?.company_id ||
+    (isCompanyRole(user) ? user?.userId || user?._id || user?.id : null) ||
+    null;
   if (!companyId) {
     throw createHttpError(403, "Authenticated user is missing company context");
   }
@@ -19,7 +44,15 @@ export function resolveCompanyScope(user) {
 }
 
 export function resolveInstituteScope(user) {
-  const inst = user?.institute_id || user?.college_id || user?.instituteId || null;
+  const inst =
+    user?.institute_id ||
+    user?.college_id ||
+    user?.instituteId ||
+    user?.tpo_college_id ||
+    user?.scope?.college_id ||
+    user?.scope?.institute_id ||
+    (isCollegeRole(user) ? user?.userId || user?._id || user?.id : null) ||
+    null;
   if (!inst) {
     throw createHttpError(403, "Authenticated user is missing institution context");
   }
@@ -48,12 +81,12 @@ export async function createCampaign({ user, payload }) {
     application_open_at: payload.application_open_at || null,
     application_close_at: payload.application_close_at || null,
     status: "DRAFT",
-    created_by: user._id || user.id,
+    created_by: getActorId(user),
   });
 
   await logCampaignAudit({
     campaignId: campaign._id,
-    actorId: user._id || user.id,
+    actorId: getActorId(user),
     action: "CAMPAIGN_CREATED",
     details: { title: campaign.title },
   });
@@ -61,7 +94,10 @@ export async function createCampaign({ user, payload }) {
 }
 
 export async function listCampaigns({ user }) {
-  if (user?.company_id || user?.companyId) {
+  if (isAdminRole(user)) {
+    return tbl_multi_institution_campaign.find({}).sort({ updatedAt: -1 }).lean();
+  }
+  if (user?.company_id || user?.companyId || user?.scope?.company_id || isCompanyRole(user)) {
     const companyId = resolveCompanyScope(user);
     return tbl_multi_institution_campaign.find({ company_id: companyId }).sort({ updatedAt: -1 }).lean();
   }
@@ -95,7 +131,7 @@ export async function inviteInstitutions({ user, campaignId, instituteIds = [] }
       await logCampaignAudit({
         campaignId: campaign._id,
         instituteId: instId,
-        actorId: user._id || user.id,
+        actorId: getActorId(user),
         action: "INSTITUTION_INVITED",
       });
     }
@@ -114,7 +150,7 @@ export async function respondToParticipation({ user, campaignId, targetStatus, r
   }
   participation.status = targetStatus;
   participation.remarks = remarks;
-  participation.reviewed_by = user._id || user.id;
+  participation.reviewed_by = getActorId(user);
   participation.reviewed_at = new Date();
   if (Array.isArray(config.eligible_programs)) participation.eligible_programs = config.eligible_programs;
   if (Array.isArray(config.eligible_branches)) participation.eligible_branches = config.eligible_branches;

@@ -145,12 +145,13 @@ function setupBaseStubs({ studentId, instId, jobId, companyId = new mongoose.Typ
   tbl_resume.findOne = () => chainLean(null);
   tbl_resume.findById = () => chainLean(null);
   tbl_audit_log.create = async (doc) => doc;
-  tbl_payment.findOne = async () => ({
-    _id: new mongoose.Types.ObjectId(),
-    user_id: studentId,
-    status: "Paid",
-    expires_at: futureDate,
-  });
+  tbl_payment.findOne = () =>
+    chainLean({
+      _id: new mongoose.Types.ObjectId(),
+      user_id: studentId,
+      status: "Paid",
+      expires_at: futureDate,
+    });
 }
 
 describe("S6-02 — Resume Selection", () => {

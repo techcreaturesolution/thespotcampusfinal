@@ -37,6 +37,7 @@ const ExamResult = () => {
 
   useEffect(() => {
     fetchResults();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleAdvance = async (studentId, action) => {

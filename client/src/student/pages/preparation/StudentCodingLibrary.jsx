@@ -121,6 +121,7 @@ const StudentCodingLibrary = () => {
 
   useEffect(() => {
     loadLibrary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, difficulty, categoryId, topicId, subtopicId, language, completionStatus, sortBy]);
 
   const clearFilters = () => {

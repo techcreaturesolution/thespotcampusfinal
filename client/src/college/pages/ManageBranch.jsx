@@ -10,7 +10,7 @@ import IconButton from "../../common/components/IconButton";
 import AddBranchModal from "../components/AddBranchModal";
 
 const ManageBranch = () => {
-  const { user } = useOutletContext();
+  const { user: _user } = useOutletContext();
   const [branches, setBranches] = useState([]);
   const [degrees, setDegrees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,7 +24,7 @@ const ManageBranch = () => {
 
       const branchRes = await customFetch.get("/branch");
       setBranches(branchRes.data.branches || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load academic data");
     } finally {
       setLoading(false);
@@ -65,7 +65,7 @@ const ManageBranch = () => {
       await customFetch.delete(`/branch/${id}`);
       toast.success("Branch deleted successfully");
       fetchData();
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete branch");
     }
   };

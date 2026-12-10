@@ -126,7 +126,7 @@ class _InterviewListScreenState extends State<InterviewListScreen> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF3B82F6).withOpacity(0.4),
+                                color: const Color(0xFF3B82F6).withValues(alpha: 0.4),
                                 blurRadius: 20,
                                 spreadRadius: -5,
                                 offset: const Offset(0, 8),
@@ -193,7 +193,7 @@ class _InterviewListScreenState extends State<InterviewListScreen> {
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
+                              color: Colors.black.withValues(alpha: 0.04),
                               blurRadius: 16,
                               offset: const Offset(0, 8),
                             )
@@ -253,7 +253,7 @@ class _InterviewListScreenState extends State<InterviewListScreen> {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: _getStatusColor(status).withOpacity(0.1),
+                                        color: _getStatusColor(status).withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(

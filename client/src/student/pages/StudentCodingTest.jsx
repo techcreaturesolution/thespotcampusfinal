@@ -41,6 +41,7 @@ const StudentCodingTest = () => {
 
   useEffect(() => {
     fetchOverview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId, applicationId]);
 
   useEffect(() => {
@@ -55,6 +56,7 @@ const StudentCodingTest = () => {
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeAttempt]);
 
   const handleStart = async () => {

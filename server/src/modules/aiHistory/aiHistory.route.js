@@ -8,7 +8,7 @@ import {
 } from "./aiHistory.controller.js";
 
 const router = express.Router();
-const ADMIN_ROLES = ["Admin", "TPO", "College"];
+const ADMIN_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
 
 router.route("/me").get(authorizePermissions("Student"), getMyAiHistoryHandler);
 router.route("/me/usage").get(authorizePermissions("Student"), getMyAiUsageHistoryHandler);

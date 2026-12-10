@@ -2,6 +2,7 @@ import { Router } from "express";
 const router = Router();
 import upload from "../../middleware/multerMiddleware.js";
 import { authenticateUser, authorizePermissions } from "../../middleware/authMiddleware.js";
+import { authLimiter } from "../../config/rateLimiter.js";
 
 import {
   getAllUniversitys,
@@ -12,7 +13,7 @@ import {
   updateStatus,
 } from "./university.controller.js";
 
-router.route("/").get(getAllUniversitys).post(upload.single("university_logo"), createUniversity);
+router.route("/").get(getAllUniversitys).post(authLimiter, upload.single("university_logo"), createUniversity);
 router
   .route("/:id")
   .get(getUniversity)

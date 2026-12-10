@@ -28,7 +28,7 @@ const AllTransactions = () => {
     try {
       const { data } = await customFetch.get("/stats/transactions");
       setTransactions(data.transactions || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load payment transactions");
     } finally {
       setLoading(false);

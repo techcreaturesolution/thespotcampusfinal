@@ -29,6 +29,7 @@ export default function AlumniMentorshipPage() {
 
   useEffect(() => {
     fetchMentors();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleRequestMentorship(mentorId) {

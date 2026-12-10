@@ -32,7 +32,7 @@ const RecruitmentSubscription = () => {
       setPlans(plansRes.data.plans);
       setCurrentSub(checkRes.data.subscription);
       setSubscriptions(historyRes.data.subscriptions);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load subscription data");
     } finally {
       setLoading(false);

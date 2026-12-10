@@ -156,7 +156,7 @@ class _MockTestsScreenState extends State<MockTestsScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
-                        BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+                        BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4)),
                       ],
                     ),
                     child: TextField(
@@ -218,7 +218,7 @@ class _MockTestsScreenState extends State<MockTestsScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 8)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 16, offset: const Offset(0, 8)),
         ],
       ),
       child: Padding(
@@ -261,7 +261,7 @@ class _MockTestsScreenState extends State<MockTestsScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: isBookmarked ? const Color(0xFF2563EB).withOpacity(0.1) : Colors.grey.shade100,
+                      color: isBookmarked ? const Color(0xFF2563EB).withValues(alpha: 0.1) : Colors.grey.shade100,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(isBookmarked ? Icons.bookmark : Icons.bookmark_border, color: isBookmarked ? const Color(0xFF2563EB) : const Color(0xFF6B7280), size: 18),

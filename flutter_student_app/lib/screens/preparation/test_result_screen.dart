@@ -140,7 +140,7 @@ class _TestResultScreenState extends State<TestResultScreen> {
                         Text(
                           _title,
                           style: TextStyle(
-                            color: passed ? const Color(0xFF047857).withOpacity(0.7) : const Color(0xFFB91C1C).withOpacity(0.7),
+                            color: passed ? const Color(0xFF047857).withValues(alpha: 0.7) : const Color(0xFFB91C1C).withValues(alpha: 0.7),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -155,7 +155,7 @@ class _TestResultScreenState extends State<TestResultScreen> {
                     decoration: BoxDecoration(
                       border: Border(
                         left: BorderSide(
-                          color: passed ? const Color(0xFF6EE7B7).withOpacity(0.5) : const Color(0xFFFCA5A5).withOpacity(0.5),
+                          color: passed ? const Color(0xFF6EE7B7).withValues(alpha: 0.5) : const Color(0xFFFCA5A5).withValues(alpha: 0.5),
                         ),
                       ),
                     ),
@@ -179,7 +179,7 @@ class _TestResultScreenState extends State<TestResultScreen> {
                             Text(
                               '%',
                               style: TextStyle(
-                                color: passed ? const Color(0xFF059669).withOpacity(0.7) : const Color(0xFFDC2626).withOpacity(0.7),
+                                color: passed ? const Color(0xFF059669).withValues(alpha: 0.7) : const Color(0xFFDC2626).withValues(alpha: 0.7),
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -273,7 +273,7 @@ class _TestResultScreenState extends State<TestResultScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: Colors.grey.shade200),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 4, offset: const Offset(0, 2))
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 2))
                     ]
                   ),
                   child: Column(
@@ -412,7 +412,7 @@ class _TestResultScreenState extends State<TestResultScreen> {
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 4,
-                  shadowColor: const Color(0xFF2563EB).withOpacity(0.4),
+                  shadowColor: const Color(0xFF2563EB).withValues(alpha: 0.4),
                 ),
               ),
             ),
@@ -450,7 +450,7 @@ class _StatCard extends StatelessWidget {
           border: Border.all(color: bgColor, width: 2),
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.04),
+              color: color.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 4),
             )

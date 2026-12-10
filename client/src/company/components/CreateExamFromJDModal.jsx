@@ -42,12 +42,13 @@ const CreateExamFromJDModal = ({ isOpen, onClose, jobId, onSuccess }) => {
           title: `Assessment for ${data.job.job_title}`,
         }));
         setLoading(false);
-      } catch (error) {
+      } catch {
         toast.error("Failed to load job details");
         onClose();
       }
     };
     fetchJob();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, isOpen]);
 
   if (!isOpen) return null;

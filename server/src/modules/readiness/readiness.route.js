@@ -65,9 +65,9 @@ import {
 } from "./readiness.controller.js";
 
 const router = Router();
-const COORDINATOR_ROLES = ["Admin", "TPO", "College"];
-const COMPONENT_MANAGER_ROLES = ["Admin", "College", "TPO"];
-const VIEWER_ROLES = ["Admin", "TPO", "College", "Faculty"];
+const COORDINATOR_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
+const COMPONENT_MANAGER_ROLES = ["Admin", "College", "TPO", "Academic & Training Coordinator"];
+const VIEWER_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator", "Faculty"];
 
 // Student
 router.route("/my-score").get(authorizePermissions("Student"), getMyReadinessHandler);

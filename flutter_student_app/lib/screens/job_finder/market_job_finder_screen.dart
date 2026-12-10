@@ -874,7 +874,7 @@ class _MarketJobFinderScreenState extends State<MarketJobFinderScreen> {
             padding: const EdgeInsets.only(right: 16.0),
             child: CircleAvatar(
               radius: 17,
-              backgroundColor: const Color(0xFF2563EB).withOpacity(0.1),
+              backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.1),
               child: Text(
                 auth.userName.isNotEmpty ? auth.userName[0].toUpperCase() : 'S',
                 style: const TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.bold, fontSize: 14),
@@ -1231,7 +1231,7 @@ class _MarketJobFinderScreenState extends State<MarketJobFinderScreen> {
           color: isSelected ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           boxShadow: isSelected
-              ? [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 4, offset: const Offset(0, 1))]
+              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))]
               : null,
         ),
         child: Text(
@@ -1255,7 +1255,7 @@ class _MarketJobFinderScreenState extends State<MarketJobFinderScreen> {
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

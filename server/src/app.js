@@ -110,8 +110,12 @@ import DocumentsRouter from "./modules/documents/document.route.js";
 import ProfileCompletenessRouter from "./modules/profileCompleteness/profileCompleteness.route.js";
 import ProfilePolicyRouter from "./modules/profilePolicy/profilePolicy.route.js";
 import RbacRouter, { rbacPublicRouter } from "./rbac/rbac.route.js";
+import AuditRouter from "./modules/audit/audit.route.js";
+import InstitutionSettingsRouter from "./modules/college/institutionSettings.route.js";
+import MarketplaceOpportunityRouter from "./modules/marketplace/opportunity.route.js";
 
 import { authenticateUser, requireStudentSubscription } from "./middleware/authMiddleware.js";
+import { processRazorpayWebhook } from "./services/subscription.service.js";
 import { uploadProfileImage, validateUploadedFile } from "./middleware/fileUploadMiddleware.js";
 import { studentValidation } from "./middleware/validationMiddleware.js";
 import { createStudent } from "./modules/student/student.controller.js";
@@ -190,6 +194,21 @@ if (process.env.NODE_ENV === "development") {
 setupUploads(app, serverRoot);
 
 app.use(cookieParser());
+
+// Razorpay webhooks must be mounted before express.json() and outside authenticateUser
+// so signature verification receives the exact raw request body.
+const handleRazorpayWebhook = async (req, res) => {
+  try {
+    const rawPayload = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : req.body;
+    const result = await processRazorpayWebhook(rawPayload, req.headers["x-razorpay-signature"]);
+    return res.status(result.status).json({ msg: result.msg });
+  } catch {
+    return res.status(400).json({ msg: "Invalid webhook payload" });
+  }
+};
+app.post("/api/payment/webhook", express.raw({ type: "application/json", limit: "2mb" }), handleRazorpayWebhook);
+app.post("/api/recruitment-subscription/webhook", express.raw({ type: "application/json", limit: "2mb" }), handleRazorpayWebhook);
+
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
@@ -299,9 +318,12 @@ app.use("/api/placements", authenticateUser, PlacementRecordRouter);
 app.use("/api/placement-policy", authenticateUser, DreamCompanyPolicyRouter);
 app.use("/api/analytics", authenticateUser, PlacementAnalyticsRouter);
 app.use("/api/college", CollegeRouter);
+app.use("/api/audit-logs", authenticateUser, AuditRouter);
+app.use("/api/institution-settings", authenticateUser, InstitutionSettingsRouter);
+app.use("/api/opportunities", authenticateUser, MarketplaceOpportunityRouter);
 app.use("/api/branch", authenticateUser, BranchRouter);
 app.use("/api/degree", authenticateUser, DegreeRouter);
-app.use("/api/degreeMaster", DegreeMasterRoutes);
+app.use("/api/degreeMaster", authenticateUser, DegreeMasterRoutes);
 app.use("/api/student", authenticateUser, StudentRouter);
 app.use("/api/academic-profile", authenticateUser, AcademicProfileRouter);
 app.use("/api/skills", authenticateUser, SkillsRouter);

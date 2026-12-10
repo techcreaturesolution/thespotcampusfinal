@@ -118,7 +118,7 @@ import {
 } from "./training.controller.js";
 
 const router = Router();
-const COORDINATOR_ROLES = ["Admin", "TPO", "College"];
+const COORDINATOR_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
 const MANAGER_ROLES = [...COORDINATOR_ROLES, "Faculty", "Evaluator"];
 const READ_ROLES = [...MANAGER_ROLES, "Student"];
 

@@ -123,7 +123,7 @@ const DailyChallenge = () => {
         {/* Show answers review */}
         <div className="space-y-3">
           <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider pl-1">Review Answers</h4>
-          {challenge.questions.map((q, i) => {
+          {challenge.questions.map((q) => {
             const userAns = answers[q._id];
             const isCorrect = userAns === q.correct_option_index;
             return (

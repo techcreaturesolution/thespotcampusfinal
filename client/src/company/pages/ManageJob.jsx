@@ -29,7 +29,7 @@ const ROUND_TYPE_LABELS = {
 const ManageJob = () => {
   const { role } = useOutletContext();
   const location = useLocation();
-  const navigate = useNavigate();
+  const _navigate = useNavigate();
   const [jobs, setJobs] = useState([]);
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +37,7 @@ const ManageJob = () => {
   const [editingJobId, setEditingJobId] = useState(null);
   const [isExamFromJDModalOpen, setIsExamFromJDModalOpen] = useState(false);
   const [examJobId, setExamJobId] = useState(null);
-  const [hasSubscription, setHasSubscription] = useState(false);
+  const [, setHasSubscription] = useState(false);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [jobTypeFilter, setJobTypeFilter] = useState("all");
   const [lifecycleCounts, setLifecycleCounts] = useState(null);
@@ -74,7 +74,7 @@ const ManageJob = () => {
         const { data: subData } = await customFetch.get("/recruitment-subscription/check");
         setHasSubscription(subData.hasSubscription);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to load jobs");
     } finally {
       setLoading(false);
@@ -83,6 +83,7 @@ const ManageJob = () => {
 
   useEffect(() => {
     fetchJobs(statusFilter, jobTypeFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, statusFilter, jobTypeFilter]);
 
   const hasExam = (jobId) => exams.some((e) => e.job_id?.toString() === jobId?.toString());

@@ -193,12 +193,13 @@ function setupStore({ instId, companyId, studentId }) {
   Certification.find = () => chainLean([]);
   JobResumeConfig.findOne = () => chainLean(null);
   ResumeVersion.findOne = () => chainLean(null);
-  tbl_payment.findOne = async () => ({
-    _id: new mongoose.Types.ObjectId(),
-    user_id: studentId,
-    status: "Paid",
-    expires_at: futureDate,
-  });
+  tbl_payment.findOne = () =>
+    chainLean({
+      _id: new mongoose.Types.ObjectId(),
+      user_id: studentId,
+      status: "Paid",
+      expires_at: futureDate,
+    });
   tbl_resume.findOne = () =>
     chainLean({
       _id: new mongoose.Types.ObjectId(),

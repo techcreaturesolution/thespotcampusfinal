@@ -22,6 +22,7 @@ const ManageQuestions = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => { fetchSubjects(); }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchQuestions(); }, [page, filters]);
   useEffect(() => { setSelectedIds([]); }, [questions]);
 

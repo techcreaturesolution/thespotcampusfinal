@@ -9,7 +9,7 @@ import {
 } from "./aiGateway.controller.js";
 
 const router = express.Router();
-const ADMIN_ROLES = ["Admin", "TPO", "College"];
+const ADMIN_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
 
 router.route("/generate").post(careerAssistantLimiter, generateHandler);
 router.route("/structured-output").post(careerAssistantLimiter, generateStructuredHandler);

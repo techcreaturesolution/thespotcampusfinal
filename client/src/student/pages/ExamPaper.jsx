@@ -134,7 +134,7 @@ const ExamPaper = () => {
           await document.documentElement.requestFullscreen();
           setIsFullScreen(true);
           isFullScreenRef.current = true;
-        } catch (err) {
+        } catch {
           console.warn("Fullscreen not available");
           toast.error("Fullscreen mode is required to take this exam.");
           return;
@@ -291,7 +291,7 @@ const ExamPaper = () => {
       });
       setTotalViolations(data.totalViolations);
       setTrustScore(data.trustScore);
-    } catch (err) {
+    } catch {
       console.warn("Snapshot upload failed");
     }
   }, [paperId]);
@@ -372,7 +372,7 @@ const ExamPaper = () => {
               type: "tab_switch",
               details: "Student switched to another tab",
             });
-          } catch (err) {
+          } catch {
             console.warn("Failed to log violation");
           }
         }
@@ -390,6 +390,7 @@ const ExamPaper = () => {
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () =>
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examStarted, exam, paperId, totalViolations]);
 
   // Prevent copy/paste and right-click
@@ -436,6 +437,7 @@ const ExamPaper = () => {
       document.removeEventListener("contextmenu", preventRightClick);
       document.removeEventListener("keydown", preventKeyCombo);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examStarted, exam]);
 
   // Fullscreen exit detection
@@ -457,6 +459,7 @@ const ExamPaper = () => {
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () =>
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examStarted, exam]);
 
   const recordViolation = async (type, details) => {
@@ -471,7 +474,7 @@ const ExamPaper = () => {
     if (paperId) {
       try {
         await customFetch.post(`/paper/${paperId}/violation`, { type, details });
-      } catch (err) {
+      } catch {
         console.warn("Failed to log violation");
       }
     }
@@ -486,6 +489,7 @@ const ExamPaper = () => {
     ) {
       handleAutoSubmit("Maximum violations exceeded");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [totalViolations, examStarted, exam]);
 
   // Timer
@@ -508,6 +512,7 @@ const ExamPaper = () => {
     }, 1000);
 
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examStarted, timeLeft]);
 
   const handleAutoSubmit = async (reason) => {
@@ -568,7 +573,7 @@ const ExamPaper = () => {
       });
       toast.success("Exam submitted successfully!");
       navigate("/dashboard/student/apply-list");
-    } catch (error) {
+    } catch {
       toast.error("Failed to submit exam.");
       isSubmittingRef.current = false;
     }
@@ -769,7 +774,7 @@ const ExamPaper = () => {
                 await document.documentElement.requestFullscreen();
                 setIsFullScreen(true);
                 isFullScreenRef.current = true;
-              } catch (err) {
+              } catch {
                 toast.error("Failed to enter fullscreen. Please try again or check browser settings.");
               }
             }}

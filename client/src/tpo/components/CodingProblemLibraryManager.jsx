@@ -152,6 +152,7 @@ const CodingProblemLibraryManager = ({ userRole = "TPO" }) => {
 
   useEffect(() => {
     loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, difficultyFilter, statusFilter, categoryFilter]);
 
   const loadSubmissions = async (filters = subFilters) => {

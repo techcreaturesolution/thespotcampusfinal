@@ -94,6 +94,7 @@ const RoundManagement = () => {
 
   useEffect(() => {
     fetchProgress();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
   const fetchProgress = async () => {
@@ -108,7 +109,7 @@ const RoundManagement = () => {
         const active = data.progress.find((r) => r.status === "active") || data.progress[0];
         fetchCandidates(active.round_number);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to load round progress");
     } finally {
       setLoading(false);
@@ -121,7 +122,7 @@ const RoundManagement = () => {
       setCandidates(data.candidates);
       setActiveRound(roundNumber);
       setSelectedCandidates([]);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load candidates");
     }
   };
@@ -151,7 +152,7 @@ const RoundManagement = () => {
       toast.success(`Candidates ${action === "pass" ? "advanced" : "eliminated"}`);
       fetchProgress();
       fetchCandidates(activeRound);
-    } catch (error) {
+    } catch {
       toast.error("Failed to update candidates");
     }
   };
@@ -186,7 +187,7 @@ const RoundManagement = () => {
       setScheduleModal(null);
       setScheduleDate("");
       fetchCandidates(activeRound);
-    } catch (error) {
+    } catch {
       toast.error("Failed to schedule interview");
     }
   };
@@ -204,7 +205,7 @@ const RoundManagement = () => {
       setEvaluationRating(10);
       setEvaluationNotes("");
       fetchCandidates(activeRound);
-    } catch (error) {
+    } catch {
       toast.error("Failed to save evaluation");
     }
   };

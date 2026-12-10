@@ -22,7 +22,7 @@ const Plans = () => {
       ]);
       setPlans(plansRes.data.plans || []);
       setCurrentSub(checkRes.data.subscription || null);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load plans and subscription data");
     } finally {
       setPlansLoading(false);

@@ -6,6 +6,10 @@ on:
     branches: [develop, main]
     paths:
       - "flutter_student_app/**"
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "flutter_student_app/**"
 
 jobs:
   android-build:

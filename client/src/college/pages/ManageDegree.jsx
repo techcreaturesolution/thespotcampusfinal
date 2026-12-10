@@ -10,7 +10,7 @@ import IconButton from "../../common/components/IconButton";
 import AddDegreeModal from "../components/AddDegreeModal";
 
 const ManageDegree = () => {
-  const { user } = useOutletContext();
+  const { user: _user } = useOutletContext();
   const [degrees, setDegrees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -20,7 +20,7 @@ const ManageDegree = () => {
     try {
       const { data } = await customFetch.get("/degree");
       setDegrees(data.degrees || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load degrees");
     } finally {
       setLoading(false);
@@ -61,7 +61,7 @@ const ManageDegree = () => {
       await customFetch.delete(`/degree/${id}`);
       toast.success("Degree deleted successfully");
       fetchDegrees();
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete degree");
     }
   };

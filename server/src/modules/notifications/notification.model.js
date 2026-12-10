@@ -1,4 +1,9 @@
 import mongoose from "mongoose";
+import { CANONICAL_ROLE_LIST, LEGACY_TO_CANONICAL_ROLE } from "../../rbac/roleRegistry.js";
+
+const NOTIFICATION_RECIPIENT_ROLES = [
+  ...new Set([...CANONICAL_ROLE_LIST, ...Object.keys(LEGACY_TO_CANONICAL_ROLE)]),
+];
 
 export const DRIVE_NOTIFICATION_EVENTS = Object.freeze([
   "DRIVE_PUBLISHED",
@@ -68,7 +73,7 @@ const NotificationSchema = new mongoose.Schema(
     },
     recipient_role: {
       type: String,
-      enum: ["Student", "Admin", "College", "TPO", "Recruiter", "Company", "Faculty"],
+      enum: NOTIFICATION_RECIPIENT_ROLES,
       required: true,
     },
     notification_category: {
@@ -111,7 +116,7 @@ const NotificationSchema = new mongoose.Schema(
     deep_link: { type: String, trim: true, maxlength: 300, default: "/placement-drives" },
     channel: {
       type: String,
-      enum: ["IN_APP", "EMAIL"],
+      enum: ["IN_APP", "EMAIL", "SMS", "WHATSAPP", "PUSH"],
       default: "IN_APP",
     },
     delivery_status: {
@@ -155,6 +160,11 @@ const NotificationPreferenceSchema = new mongoose.Schema(
     },
     in_app_enabled: { type: Boolean, default: true },
     email_enabled: { type: Boolean, default: true },
+    sms_enabled: { type: Boolean, default: false },
+    whatsapp_enabled: { type: Boolean, default: false },
+    push_enabled: { type: Boolean, default: true },
+    phone_number: { type: String, trim: true, default: "" },
+    push_tokens: [{ type: String, trim: true }],
     reminders_enabled: { type: Boolean, default: true },
     training_categories: {
       programs: { type: Boolean, default: true },

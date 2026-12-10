@@ -1255,7 +1255,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: color, size: 18),
@@ -1314,7 +1314,7 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: themeColor.withOpacity(0.12),
+              color: themeColor.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: themeColor, size: 20),

@@ -18,7 +18,7 @@ import {
 } from "./dreamCompanyPolicy.controller.js";
 
 const router = Router();
-const POLICY_MANAGERS = ["Admin", "TPO", "College"];
+const POLICY_MANAGERS = ["Admin", "TPO", "College", "University"];
 
 // Static routes before /:id
 router

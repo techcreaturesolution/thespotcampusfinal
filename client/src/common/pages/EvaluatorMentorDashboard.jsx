@@ -8,10 +8,10 @@ const EVALUATOR_MENTOR_CARDS = [
   { perm: PERMISSIONS.ASSIGNED_INTERVIEW_EVALUATE, title: "Assigned Interview Evaluation", desc: "Conduct and score assigned interview panels.", to: "/dashboard/evaluator/assignments" },
   { perm: PERMISSIONS.CANDIDATE_SCORING, title: "Candidate Scoring", desc: "Submit rubric-based candidate scores.", to: "/dashboard/evaluator/assignments" },
   { perm: PERMISSIONS.INTERVIEW_FEEDBACK_WRITE, title: "Interview Feedback", desc: "Provide structured interview feedback.", to: "/dashboard/evaluator/assignments" },
-  { perm: PERMISSIONS.ASSIGNED_STUDENT_MENTOR, title: "Assigned Student Mentoring", desc: "Guide students assigned to your mentorship roster.", to: "/dashboard/evaluator-mentor?tab=mentoring" },
-  { perm: PERMISSIONS.CAREER_GUIDANCE_WRITE, title: "Career Guidance", desc: "Share career roadmaps and role preparation advice.", to: "/dashboard/evaluator-mentor?tab=guidance" },
-  { perm: PERMISSIONS.IMPROVEMENT_PLAN_MANAGE, title: "Improvement Plans", desc: "Track student skill gaps and action plans.", to: "/dashboard/evaluator-mentor?tab=plans" },
-  { perm: PERMISSIONS.EVALUATION_HISTORY_VIEW, title: "Evaluation History", desc: "Audit your completed exam and interview evaluations.", to: "/dashboard/evaluator-mentor?tab=history" },
+  { perm: PERMISSIONS.ASSIGNED_STUDENT_MENTOR, title: "Assigned Student Mentoring", desc: "Guide students assigned to your mentorship roster.", to: "/dashboard/evaluator/mentorship" },
+  { perm: PERMISSIONS.CAREER_GUIDANCE_WRITE, title: "Career Guidance", desc: "Share career roadmaps and role preparation advice.", to: "/dashboard/evaluator/mentorship" },
+  { perm: PERMISSIONS.IMPROVEMENT_PLAN_MANAGE, title: "Improvement Plans", desc: "Track student skill gaps and action plans.", to: "/dashboard/evaluator/mentorship" },
+  { perm: PERMISSIONS.EVALUATION_HISTORY_VIEW, title: "Evaluation History", desc: "Audit your completed exam and interview evaluations.", to: "/dashboard/evaluator/assignments" },
 ];
 
 export default function EvaluatorMentorDashboard({ permissions: propPerms, scope: propScope }) {

@@ -8,7 +8,7 @@ import PageHeader from "../../common/components/PageHeader";
 import DataTable from "../../common/components/DataTable";
 
 const ManageDegree = () => {
-  const { user } = useOutletContext();
+  const { user: _user } = useOutletContext();
   const [degrees, setDegrees] = useState([]);
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,7 +21,7 @@ const ManageDegree = () => {
       ]);
       setDegrees(degreeRes.data.degrees || []);
       setBranches(branchRes.data.branches || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load academic data");
     } finally {
       setLoading(false);

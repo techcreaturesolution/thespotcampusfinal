@@ -46,7 +46,7 @@ const quickLinks = [
   { to: "/dashboard/tpo/manage-student", label: "Students", icon: FiUsers, color: "text-blue-500" },
   { to: "/dashboard/tpo/manage-job", label: "Openings", icon: FiBriefcase, color: "text-purple-500" },
   { to: "/dashboard/tpo/profile", label: "Profile", icon: FiUser, color: "text-emerald-500" },
-  { to: "/dashboard/tpo", label: "Dashboard", icon: FiTrendingUp, color: "text-indigo-500" },
+  { to: "/dashboard", label: "Dashboard", icon: FiTrendingUp, color: "text-indigo-500" },
 ];
 
 const TpoDashboard = ({ user }) => {

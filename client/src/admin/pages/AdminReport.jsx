@@ -36,7 +36,7 @@ const AdminReport = () => {
     try {
       const response = await customFetch.get("/stats/admin-report");
       setData(response.data);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load administration reports");
     } finally {
       setLoading(false);
@@ -110,7 +110,7 @@ const AdminReport = () => {
       // Save workbook
       XLSX.writeFile(wb, "TheSpotCampus_Comprehensive_System_Report.xlsx");
       toast.success("Comprehensive Excel report exported successfully");
-    } catch (error) {
+    } catch {
       toast.error("Failed to export Excel spreadsheet");
     }
   };

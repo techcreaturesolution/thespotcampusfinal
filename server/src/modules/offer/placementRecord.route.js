@@ -19,7 +19,7 @@ import {
 } from "./placementRecord.controller.js";
 
 const router = Router();
-const PLACEMENT_MANAGERS = ["Admin", "TPO", "College", "Company", "Recruiter"];
+const PLACEMENT_MANAGERS = ["Admin", "TPO", "College", "University", "Company", "Recruiter"];
 
 router
   .route("/student/my")
@@ -27,7 +27,7 @@ router
 
 router
   .route("/verification/pending")
-  .get(authorizePermissions("Admin", "TPO", "College"), getVerificationQueueHandler);
+  .get(authorizePermissions("Admin", "TPO", "College", "University"), getVerificationQueueHandler);
 
 router
   .route("/")

@@ -166,11 +166,11 @@ class _PreparationDashboardScreenState extends State<PreparationDashboardScreen>
                           width: 70,
                           height: 80,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF6366F1).withOpacity(0.2),
+                                color: const Color(0xFF6366F1).withValues(alpha: 0.2),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),
@@ -246,7 +246,7 @@ class _PreparationDashboardScreenState extends State<PreparationDashboardScreen>
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: 0.12),
               blurRadius: 15,
               offset: const Offset(0, 8),
             ),
@@ -334,7 +334,7 @@ class _PreparationDashboardScreenState extends State<PreparationDashboardScreen>
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),

@@ -28,6 +28,8 @@ describe("Canonical Role Registry & Legacy Mapping", () => {
     assert.equal(normalizeRole("University"), CANONICAL_ROLES.UNIVERSITY_ADMIN);
     assert.equal(normalizeRole("College"), CANONICAL_ROLES.COLLEGE_ADMIN);
     assert.equal(normalizeRole("TPO"), CANONICAL_ROLES.TPO_PLACEMENT_OFFICER);
+    assert.equal(normalizeRole("Placement Officer"), CANONICAL_ROLES.TPO_PLACEMENT_OFFICER);
+    assert.equal(normalizeRole("Placement Coordinator"), CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR);
     assert.equal(normalizeRole("Department Placement Coordinator"), CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR);
     assert.equal(normalizeRole("Exam Coordinator"), CANONICAL_ROLES.ACADEMIC_TRAINING_COORDINATOR);
     assert.equal(normalizeRole("Faculty"), CANONICAL_ROLES.ACADEMIC_TRAINING_COORDINATOR);
@@ -36,7 +38,9 @@ describe("Canonical Role Registry & Legacy Mapping", () => {
     assert.equal(normalizeRole("Company"), CANONICAL_ROLES.RECRUITER_COMPANY_HR);
     assert.equal(normalizeRole("Recruiter"), CANONICAL_ROLES.RECRUITER_COMPANY_HR);
     assert.equal(normalizeRole("Evaluator"), CANONICAL_ROLES.EVALUATOR_MENTOR);
+    assert.equal(normalizeRole("Interviewer"), CANONICAL_ROLES.EVALUATOR_MENTOR);
     assert.equal(normalizeRole("Mentor"), CANONICAL_ROLES.EVALUATOR_MENTOR);
+    assert.equal(normalizeRole("Alumni"), CANONICAL_ROLES.EVALUATOR_MENTOR);
   });
 
   it("does NOT automatically grant all merged permissions", () => {

@@ -31,7 +31,7 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
   const isEditMode = !!jobId;
   const [loading, setLoading] = useState(isEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showRounds, setShowRounds] = useState(false);
+  const [, setShowRounds] = useState(false);
 
   const [formData, setFormData] = useState({
     job_title: "", job_position: "", job_type: "Full-Time",
@@ -123,7 +123,7 @@ const CreateJobModal = ({ isOpen, onClose, jobId, onSuccess }) => {
 
         setRounds(job.rounds || []);
         setShowRounds((job.rounds || []).length > 0);
-      } catch (error) {
+      } catch {
         toast.error("Failed to load job details");
         onClose();
       } finally {

@@ -398,7 +398,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                               ],
                             ),
-                            Divider(height: 24, thickness: 1, color: Colors.white.withOpacity(0.2)),
+                            Divider(height: 24, thickness: 1, color: Colors.white.withValues(alpha: 0.2)),
                             const SizedBox(height: 12),
 
                             _buildTextField(
@@ -431,7 +431,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.white.withOpacity(0.9),
+                                      color: Colors.white.withValues(alpha: 0.9),
                                     ),
                                   ),
                                 ),
@@ -443,21 +443,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
                                   decoration: InputDecoration(
                                     hintText: 'Choose a strong password',
-                                    hintStyle: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 14),
-                                    prefixIcon: Icon(Icons.lock_outlined, color: Colors.white.withOpacity(0.8), size: 20),
+                                    hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 14),
+                                    prefixIcon: Icon(Icons.lock_outlined, color: Colors.white.withValues(alpha: 0.8), size: 20),
                                     suffixIcon: Padding(
                                       padding: const EdgeInsets.only(right: 8),
                                       child: IconButton(
                                         icon: Icon(
                                           _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                                          color: Colors.white.withOpacity(0.7),
+                                          color: Colors.white.withValues(alpha: 0.7),
                                           size: 20,
                                         ),
                                         onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                                       ),
                                     ),
                                     filled: true,
-                                    fillColor: Colors.white.withOpacity(0.1),
+                                    fillColor: Colors.white.withValues(alpha: 0.1),
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(30),
@@ -465,7 +465,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     ),
                                     enabledBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(30),
-                                      borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+                                      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(30),
@@ -522,7 +522,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                               ],
                             ),
-                            Divider(height: 24, thickness: 1, color: Colors.white.withOpacity(0.2)),
+                            Divider(height: 24, thickness: 1, color: Colors.white.withValues(alpha: 0.2)),
                             const SizedBox(height: 12),
 
                             // University Dropdown
@@ -796,7 +796,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
             ),
           ),
         ),
@@ -809,11 +809,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 14),
-            prefixIcon: Icon(icon, color: Colors.white.withOpacity(0.8), size: 20),
+            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 14),
+            prefixIcon: Icon(icon, color: Colors.white.withValues(alpha: 0.8), size: 20),
             suffixIcon: suffixIcon,
             filled: true,
-            fillColor: Colors.white.withOpacity(0.1),
+            fillColor: Colors.white.withValues(alpha: 0.1),
             contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(30),
@@ -821,7 +821,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(30),
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(30),
@@ -863,7 +863,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
             ),
           ),
         ),
@@ -872,13 +872,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
           initialValue: value,
           focusNode: focusNode,
           isExpanded: true,
-          icon: Icon(Icons.arrow_drop_down, color: Colors.white.withOpacity(0.8)),
+          icon: Icon(Icons.arrow_drop_down, color: Colors.white.withValues(alpha: 0.8)),
           style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
           dropdownColor: const Color(0xFF1C2541), // Deep slate blue for dropdown menu
           decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: Colors.white.withOpacity(0.8), size: 20),
+            prefixIcon: Icon(icon, color: Colors.white.withValues(alpha: 0.8), size: 20),
             filled: true,
-            fillColor: Colors.white.withOpacity(0.1),
+            fillColor: Colors.white.withValues(alpha: 0.1),
             contentPadding: const EdgeInsets.only(left: 8, right: 20, top: 12, bottom: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(30),
@@ -886,7 +886,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(30),
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(30),
@@ -901,7 +901,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
             ),
           ),
-          hint: Text(hint, style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 14), overflow: TextOverflow.ellipsis),
+          hint: Text(hint, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 14), overflow: TextOverflow.ellipsis),
           items: items,
           onChanged: onChanged,
           validator: validator,

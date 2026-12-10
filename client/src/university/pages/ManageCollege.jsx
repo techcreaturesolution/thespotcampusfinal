@@ -14,7 +14,7 @@ const ManageCollege = () => {
     try {
       const { data } = await customFetch.get("/college/my-colleges");
       setColleges(data.colleges || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load affiliated colleges");
     } finally {
       setLoading(false);

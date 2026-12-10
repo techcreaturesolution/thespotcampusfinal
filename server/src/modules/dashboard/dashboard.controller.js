@@ -15,9 +15,15 @@ import tbl_payment from "../subscription/payment.model.js";
 import { RecruitmentSubscription } from "../subscription/subscription.model.js";
 import tbl_exam_payment from "../subscription/exampayment.model.js";
 import { StatusCodes } from "http-status-codes";
+import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
 
 export const getDashboardStats = async (req, res) => {
   try {
+    const canonicalRole = normalizeRole(req.user?.canonicalRole || req.user?.role);
+    if (!req.user || !canonicalRole) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Unauthorized role for dashboard stats" });
+    }
+
     let studentQuery = {};
     let companyQuery = {};
     let jobQuery = {};
@@ -32,151 +38,192 @@ export const getDashboardStats = async (req, res) => {
     let degreeQuery = {};
     let contactQuery = {};
 
-    if (req.user) {
-      if (req.user.role === "College") {
-        studentQuery.college_id = req.user.userId;
-        jobQuery = {
-          $or: [
-            { "job_college.job_college_id": req.user.userId },
-            { approved_colleges: req.user.userId }
-          ]
-        };
-        branchQuery.college_id = req.user.userId;
-        tpoQuery.tpo_college_id = req.user.userId;
-        degreeQuery.college_id = req.user.userId;
+    const applyEmptyScope = () => {
+      const none = { _id: null };
+      studentQuery = { ...none };
+      companyQuery = { ...none };
+      jobQuery = { ...none };
+      applicationQuery = { ...none };
+      collegeQuery = { ...none };
+      universityQuery = { ...none };
+      examQuery = { ...none };
+      paperQuery = { ...none };
+      tpoQuery = { ...none };
+      interviewQuery = { ...none };
+      branchQuery = { ...none };
+      degreeQuery = { ...none };
+      contactQuery = { ...none };
+    };
 
-        const students = await tbl_student.find({ college_id: req.user.userId }).select("_id");
-        const studentIds = students.map((s) => s._id);
-        applicationQuery.student_id = { $in: studentIds };
-        
-        const jobs = await tbl_job.find(jobQuery).select("job_company_id");
-        companyQuery._id = { $in: jobs.map((j) => j.job_company_id).filter(Boolean) };
-
-        const exams = await tbl_exam.find({}).populate("job_id");
-        const examIds = exams
-          .filter((e) => {
-            if (!e.job_id) return false;
-            return e.job_id.job_college?.some(jc => jc.job_college_id?.toString() === req.user.userId) ||
-                   e.job_id.approved_colleges?.map(id => id.toString()).includes(req.user.userId);
-          })
-          .map((e) => e._id);
-        examQuery._id = { $in: examIds };
-        paperQuery.student_id = { $in: studentIds };
-
-        interviewQuery.student_id = { $in: studentIds };
-        contactQuery._id = null;
-      } else if (req.user.role === "TPO") {
-        const tpo = await tbl_tpo.findById(req.user.userId);
-        if (tpo) {
-          studentQuery.college_id = tpo.tpo_college_id;
-          branchQuery.college_id = tpo.tpo_college_id;
-          tpoQuery.tpo_college_id = tpo.tpo_college_id;
-          degreeQuery.college_id = tpo.tpo_college_id;
-
-          if (tpo.tpo_degree_id) {
-            studentQuery.degree_id = tpo.tpo_degree_id;
-            branchQuery.degree_id = tpo.tpo_degree_id;
-            degreeQuery._id = tpo.tpo_degree_id;
-
-            jobQuery = {
-              job_college: {
-                $elemMatch: {
-                  job_college_id: tpo.tpo_college_id,
-                  job_degree_id: tpo.tpo_degree_id,
-                }
-              }
-            };
-          } else {
-            jobQuery = {
-              "job_college.job_college_id": tpo.tpo_college_id,
-            };
-          }
-
-          const students = await tbl_student.find(studentQuery).select("_id");
-          const studentIds = students.map((s) => s._id);
-          applicationQuery.student_id = { $in: studentIds };
-
-          const jobs = await tbl_job.find(jobQuery).select("job_company_id");
-          companyQuery._id = { $in: jobs.map((j) => j.job_company_id).filter(Boolean) };
-
-          const exams = await tbl_exam.find({}).populate("job_id");
-          const examIds = exams
-            .filter((e) => {
-              if (!e.job_id) return false;
-              return e.job_id.job_college?.some(
-                (jc) => jc.job_college_id?.toString() === tpo.tpo_college_id?.toString() &&
-                        (!tpo.tpo_degree_id || jc.job_degree_id?.toString() === tpo.tpo_degree_id?.toString())
-              );
-            })
-            .map((e) => e._id);
-          examQuery._id = { $in: examIds };
-          paperQuery.student_id = { $in: studentIds };
-
-          interviewQuery.student_id = { $in: studentIds };
-          contactQuery._id = null;
-        }
-      } else if (req.user.role === "University") {
-        const colleges = await tbl_college.find({ college_university_id: req.user.userId }).select("_id");
-        const collegeIds = colleges.map((c) => c._id);
-
-        studentQuery.college_id = { $in: collegeIds };
-        jobQuery = {
-          $or: [
-            { "job_college.job_college_id": { $in: collegeIds } },
-            { approved_colleges: { $in: collegeIds } }
-          ]
-        };
-        tpoQuery.tpo_college_id = { $in: collegeIds };
-        collegeQuery.college_university_id = req.user.userId;
-        degreeQuery.college_id = { $in: collegeIds };
-        branchQuery.college_id = { $in: collegeIds };
-
-        const students = await tbl_student.find({ college_id: { $in: collegeIds } }).select("_id");
-        const studentIds = students.map((s) => s._id);
-        applicationQuery.student_id = { $in: studentIds };
-
-        const jobs = await tbl_job.find(jobQuery).select("job_company_id");
-        companyQuery._id = { $in: jobs.map((j) => j.job_company_id).filter(Boolean) };
-
-        const exams = await tbl_exam.find({}).populate("job_id");
-        const examIds = exams
-          .filter((e) => {
-            if (!e.job_id) return false;
-            return e.job_id.job_college?.some(jc => collegeIds.map(cid => cid.toString()).includes(jc.job_college_id?.toString())) ||
-                   e.job_id.approved_colleges?.some((id) => collegeIds.map((cid) => cid.toString()).includes(id.toString()));
-          })
-          .map((e) => e._id);
-        examQuery._id = { $in: examIds };
-        paperQuery.student_id = { $in: studentIds };
-
-        interviewQuery.student_id = { $in: studentIds };
-        contactQuery._id = null;
-      } else if (req.user.role === "Student") {
-        studentQuery._id = req.user.userId;
-        applicationQuery.student_id = req.user.userId;
-        paperQuery.student_id = req.user.userId;
-        interviewQuery.student_id = req.user.userId;
-
-        const papers = await tbl_paper.find({ student_id: req.user.userId }).select("exam_id");
-        const takenExamIds = papers.map((p) => p.exam_id).filter(Boolean);
-        examQuery._id = { $in: takenExamIds };
-        contactQuery._id = null;
-      } else if (req.user.role === "Company") {
-        const jobs = await tbl_job.find({ job_company_id: req.user.userId }).select("_id");
-        const jobIds = jobs.map((j) => j._id);
-
-        jobQuery.job_company_id = req.user.userId;
-        applicationQuery.job_id = { $in: jobIds };
-        examQuery.job_id = { $in: jobIds };
-
-        const exams = await tbl_exam.find({ job_id: { $in: jobIds } }).select("_id");
-        const examIds = exams.map((e) => e._id);
-        paperQuery.exam_id = { $in: examIds };
-
-        interviewQuery.job_id = { $in: jobIds };
-        studentQuery._id = null;
-        contactQuery._id = null;
+    const applyCollegeScope = async (collegeId, degreeId = null, branchId = null) => {
+      if (!collegeId) {
+        applyEmptyScope();
+        return;
       }
+
+      studentQuery.college_id = collegeId;
+      branchQuery.college_id = collegeId;
+      tpoQuery.tpo_college_id = collegeId;
+      degreeQuery.college_id = collegeId;
+      collegeQuery._id = collegeId;
+      universityQuery._id = null;
+
+      if (degreeId) {
+        studentQuery.degree_id = degreeId;
+        branchQuery.degree_id = degreeId;
+        degreeQuery._id = degreeId;
+        jobQuery = {
+          job_college: {
+            $elemMatch: {
+              job_college_id: collegeId,
+              job_degree_id: degreeId,
+            },
+          },
+        };
+      } else {
+        jobQuery = {
+          $or: [
+            { "job_college.job_college_id": collegeId },
+            { approved_colleges: collegeId },
+          ],
+        };
+      }
+
+      if (branchId) {
+        studentQuery.branch_id = branchId;
+        branchQuery._id = branchId;
+      }
+
+      const students = await tbl_student.find(studentQuery).select("_id");
+      const studentIds = students.map((s) => s._id);
+      applicationQuery.student_id = { $in: studentIds };
+
+      const jobs = await tbl_job.find(jobQuery).select("job_company_id");
+      companyQuery._id = { $in: jobs.map((j) => j.job_company_id).filter(Boolean) };
+
+      const exams = await tbl_exam.find({}).populate("job_id");
+      const examIds = exams
+        .filter((e) => {
+          if (!e.job_id) return false;
+          if (degreeId) {
+            return e.job_id.job_college?.some(
+              (jc) =>
+                jc.job_college_id?.toString() === collegeId.toString() &&
+                jc.job_degree_id?.toString() === degreeId.toString(),
+            );
+          }
+          return (
+            e.job_id.job_college?.some((jc) => jc.job_college_id?.toString() === collegeId.toString()) ||
+            e.job_id.approved_colleges?.map((id) => id.toString()).includes(collegeId.toString())
+          );
+        })
+        .map((e) => e._id);
+      examQuery._id = { $in: examIds };
+      paperQuery.student_id = { $in: studentIds };
+      interviewQuery.student_id = { $in: studentIds };
+      contactQuery._id = null;
+    };
+
+    if (canonicalRole === CANONICAL_ROLES.SUPER_ADMIN) {
+      // Super Admin sees platform-wide stats
+    } else if (canonicalRole === CANONICAL_ROLES.COLLEGE_ADMIN) {
+      await applyCollegeScope(req.user.userId);
+    } else if (canonicalRole === CANONICAL_ROLES.TPO_PLACEMENT_OFFICER) {
+      const tpo = await tbl_tpo.findById(req.user.userId);
+      if (tpo) {
+        await applyCollegeScope(tpo.tpo_college_id, tpo.tpo_degree_id || null);
+      } else {
+        applyEmptyScope();
+      }
+    } else if (canonicalRole === CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR) {
+      const scopedCollegeId =
+        req.user.scope?.collegeId || req.user.scope?.college_id || req.user.scope?.instituteId || null;
+      const scopedDegreeId = req.user.scope?.degreeId || req.user.scope?.degree_id || null;
+      const scopedBranchId = req.user.scope?.departmentId || req.user.scope?.branchId || null;
+      await applyCollegeScope(scopedCollegeId, scopedDegreeId, scopedBranchId);
+    } else if (
+      canonicalRole === CANONICAL_ROLES.ACADEMIC_TRAINING_COORDINATOR ||
+      canonicalRole === CANONICAL_ROLES.EVALUATOR_MENTOR
+    ) {
+      const scopedCollegeId =
+        req.user.scope?.collegeId || req.user.scope?.college_id || req.user.scope?.instituteId || null;
+      await applyCollegeScope(scopedCollegeId);
+    } else if (canonicalRole === CANONICAL_ROLES.UNIVERSITY_ADMIN) {
+      const colleges = await tbl_college.find({ college_university_id: req.user.userId }).select("_id");
+      const collegeIds = colleges.map((c) => c._id);
+
+      studentQuery.college_id = { $in: collegeIds };
+      jobQuery = {
+        $or: [
+          { "job_college.job_college_id": { $in: collegeIds } },
+          { approved_colleges: { $in: collegeIds } },
+        ],
+      };
+      tpoQuery.tpo_college_id = { $in: collegeIds };
+      collegeQuery.college_university_id = req.user.userId;
+      universityQuery._id = req.user.userId;
+      degreeQuery.college_id = { $in: collegeIds };
+      branchQuery.college_id = { $in: collegeIds };
+
+      const students = await tbl_student.find({ college_id: { $in: collegeIds } }).select("_id");
+      const studentIds = students.map((s) => s._id);
+      applicationQuery.student_id = { $in: studentIds };
+
+      const jobs = await tbl_job.find(jobQuery).select("job_company_id");
+      companyQuery._id = { $in: jobs.map((j) => j.job_company_id).filter(Boolean) };
+
+      const exams = await tbl_exam.find({}).populate("job_id");
+      const examIds = exams
+        .filter((e) => {
+          if (!e.job_id) return false;
+          return (
+            e.job_id.job_college?.some((jc) =>
+              collegeIds.map((cid) => cid.toString()).includes(jc.job_college_id?.toString()),
+            ) ||
+            e.job_id.approved_colleges?.some((id) =>
+              collegeIds.map((cid) => cid.toString()).includes(id.toString()),
+            )
+          );
+        })
+        .map((e) => e._id);
+      examQuery._id = { $in: examIds };
+      paperQuery.student_id = { $in: studentIds };
+      interviewQuery.student_id = { $in: studentIds };
+      contactQuery._id = null;
+    } else if (canonicalRole === CANONICAL_ROLES.STUDENT) {
+      studentQuery._id = req.user.userId;
+      applicationQuery.student_id = req.user.userId;
+      paperQuery.student_id = req.user.userId;
+      interviewQuery.student_id = req.user.userId;
+
+      const papers = await tbl_paper.find({ student_id: req.user.userId }).select("exam_id");
+      const takenExamIds = papers.map((p) => p.exam_id).filter(Boolean);
+      examQuery._id = { $in: takenExamIds };
+      contactQuery._id = null;
+    } else if (canonicalRole === CANONICAL_ROLES.RECRUITER_COMPANY_HR) {
+      const targetCompanyId = req.user.companyId || req.user.userId;
+      const jobs = await tbl_job.find({ job_company_id: targetCompanyId }).select("_id");
+      const jobIds = jobs.map((j) => j._id);
+
+      companyQuery._id = targetCompanyId;
+      jobQuery.job_company_id = targetCompanyId;
+      applicationQuery.job_id = { $in: jobIds };
+      examQuery.job_id = { $in: jobIds };
+
+      const exams = await tbl_exam.find({ job_id: { $in: jobIds } }).select("_id");
+      const examIds = exams.map((e) => e._id);
+      paperQuery.exam_id = { $in: examIds };
+
+      interviewQuery.job_id = { $in: jobIds };
+      studentQuery._id = null;
+      collegeQuery._id = null;
+      universityQuery._id = null;
+      tpoQuery._id = null;
+      branchQuery._id = null;
+      degreeQuery._id = null;
+      contactQuery._id = null;
+    } else {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Unauthorized role for dashboard stats" });
     }
 
     const [

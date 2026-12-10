@@ -2,10 +2,17 @@ import tbl_university from "./university.model.js";
 import tbl_college from "../college/college.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
+import { STATUS, COMPANY_VERIFICATION_STATUS } from "../../utils/constants.js";
 import { hashPassword } from "../../utils/passwordUtils.js";
 import { isEmailExists } from "../../utils/emailCheck.js";
 import cloudinary from "cloudinary";
 import { promises as fs } from "fs";
+
+async function cleanupTempFile(file) {
+  if (file?.path) {
+    await fs.unlink(file.path).catch(() => {});
+  }
+}
 
 export const getAllUniversitys = async (req, res) => {
   try {
@@ -27,27 +34,73 @@ export const getAllUniversitys = async (req, res) => {
 };
 
 export const createUniversity = async (req, res) => {
+  let uploadedPublicId = null;
   try {
-    const emailConflict = await isEmailExists(req.body.university_email);
+    const { university_name, university_email, university_password } = req.body || {};
+    if (!university_name || !university_email || !university_password) {
+      await cleanupTempFile(req.file);
+      return res
+        .status(StatusCodes.BAD_REQUEST)
+        .json({ msg: "university_name, university_email, and university_password are required" });
+    }
+
+    const normalizedEmail = String(university_email).trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      await cleanupTempFile(req.file);
+      return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Invalid university_email format" });
+    }
+
+    if (String(university_password).length < 6) {
+      await cleanupTempFile(req.file);
+      return res.status(StatusCodes.BAD_REQUEST).json({ msg: "university_password must be at least 6 characters" });
+    }
+
+    const emailConflict = await isEmailExists(normalizedEmail);
     if (emailConflict) {
+      await cleanupTempFile(req.file);
       return res
         .status(StatusCodes.BAD_REQUEST)
         .json({ msg: "Email is already registered on this platform" });
     }
 
-    const hashedPassword = await hashPassword(req.body.university_password);
-    req.body.university_password = hashedPassword;
+    const hashedPassword = await hashPassword(String(university_password));
+
+    const createData = {
+      university_name: String(university_name).trim(),
+      university_email: normalizedEmail,
+      university_password: hashedPassword,
+      role: "University",
+      university_verified: COMPANY_VERIFICATION_STATUS.PENDING,
+      university_status: STATUS.ACTIVE,
+    };
+
+    for (const field of [
+      "university_establishment",
+      "university_address",
+      "university_contact_no",
+      "university_website",
+    ]) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field) && req.body[field] !== undefined) {
+        createData[field] = String(req.body[field]).trim();
+      }
+    }
 
     if (req.file) {
       const response = await cloudinary.v2.uploader.upload(req.file.path);
-      await fs.unlink(req.file.path);
-      req.body.university_logo = response.secure_url;
-      req.body.university_logoPublicID = response.public_id;
+      await cleanupTempFile(req.file);
+      createData.university_logo = response.secure_url;
+      createData.university_logoPublicID = response.public_id;
+      uploadedPublicId = response.public_id;
     }
 
-    await tbl_university.create(req.body);
-    res.status(StatusCodes.CREATED).json({ msg: "University created" });
+    const university = await tbl_university.create(createData);
+    res.status(StatusCodes.CREATED).json({ msg: "University created", university });
   } catch (error) {
+    await cleanupTempFile(req.file);
+    if (uploadedPublicId) {
+      await cloudinary.v2.uploader.destroy(uploadedPublicId).catch(() => {});
+    }
     res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
 };

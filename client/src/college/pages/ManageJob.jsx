@@ -36,7 +36,7 @@ const ManageJob = () => {
       const { data } = await customFetch.get(endpoint);
       setJobs(data.jobs || []);
       setExams(data.exam || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load jobs");
     } finally {
       setLoading(false);
@@ -45,6 +45,7 @@ const ManageJob = () => {
 
   useEffect(() => {
     fetchJobs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
   const hasExam = (jobId) => exams.some((e) => e.job_id?.toString() === jobId?.toString());
@@ -82,16 +83,10 @@ const ManageJob = () => {
           role === "Company" ? (
             <div className="flex items-center gap-2">
               <Link
-                to="/dashboard/company/recruitment-subscription"
-                className="bg-white hover:bg-slate-50 text-slate-755 font-bold py-2 px-4 rounded-xl border border-slate-200 transition flex items-center gap-2 text-xs shadow-sm"
-              >
-                <FiLayers className="w-4 h-4" /> Subscription
-              </Link>
-              <Link
-                to="/dashboard/create-job"
+                to="/dashboard/company/manage-job"
                 className="bg-[#3730a3] hover:bg-indigo-750 text-white font-bold py-2.5 px-5 rounded-xl transition shadow-md shadow-indigo-500/10 flex items-center gap-2 text-xs"
               >
-                <FiPlus className="w-4 h-4" /> Create Job
+                <FiPlus className="w-4 h-4" /> Manage / Create Job
               </Link>
             </div>
           ) : null

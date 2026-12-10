@@ -39,7 +39,7 @@ const CollegeApplications = () => {
     try {
       const { data } = await customFetch.get("/application/institution");
       setApplications(data.applications || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load student applications");
     } finally {
       setLoading(false);

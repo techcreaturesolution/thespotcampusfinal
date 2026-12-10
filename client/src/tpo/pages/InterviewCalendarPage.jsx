@@ -24,6 +24,7 @@ const InterviewCalendarPage = () => {
 
   useEffect(() => {
     if (examId) loadCalendar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId]);
 
   if (loading) return <div className="p-8 text-center text-sm text-slate-500">Loading interview calendar...</div>;

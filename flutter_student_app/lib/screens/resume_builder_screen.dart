@@ -507,7 +507,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
                 label: const Text('AI Generate', style: TextStyle(color: Color(0xFF2563EB), fontSize: 12, fontWeight: FontWeight.bold)),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  backgroundColor: const Color(0xFF2563EB).withOpacity(0.05),
+                  backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.05),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                 ),
               ),
@@ -533,7 +533,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
                   title: Text('Option ${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: isSelected ? const Color(0xFF2563EB) : Colors.grey.shade800)),
                   subtitle: Text(sum.toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                   selected: isSelected,
-                  selectedTileColor: const Color(0xFF2563EB).withOpacity(0.05),
+                  selectedTileColor: const Color(0xFF2563EB).withValues(alpha: 0.05),
                   onTap: () => setState(() => _resumeData['chosen_summary'] = sum),
                   trailing: isSelected ? const Icon(Icons.check_circle, color: Color(0xFF2563EB), size: 16) : null,
                 );
@@ -849,8 +849,8 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: isSelected ? const Color(0xFF2563EB) : Colors.grey.shade200, width: isSelected ? 2 : 1),
                                 boxShadow: isSelected 
-                                  ? [BoxShadow(color: const Color(0xFF2563EB).withOpacity(0.2), blurRadius: 6, offset: const Offset(0, 2))] 
-                                  : [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 4, offset: const Offset(0, 1))],
+                                  ? [BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 2))] 
+                                  : [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 1))],
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(6),
@@ -913,7 +913,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
                               ),
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white, width: 2),
-                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))],
+                              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))],
                             ),
                             child: const Icon(Icons.colorize, color: Colors.white, size: 16),
                           ),
@@ -992,7 +992,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.grey.shade200, width: 1),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: ClipRRect(borderRadius: BorderRadius.circular(10), child: child),
     );
@@ -1094,7 +1094,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
       child: Container(
         height: 38,
         width: 38,
-        decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8), border: Border.all(color: color.withOpacity(0.2))),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8), border: Border.all(color: color.withValues(alpha: 0.2))),
         child: Icon(Icons.add, color: color, size: 18),
       ),
     );
@@ -1104,9 +1104,9 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
     return Container(
       padding: const EdgeInsets.only(left: 10, right: 4, top: 4, bottom: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1143,7 +1143,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
               color: color,
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white, width: isSelected ? 2 : 1),
-              boxShadow: [BoxShadow(color: color.withOpacity(0.3), blurRadius: isSelected ? 6 : 2, offset: const Offset(0, 2))],
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: isSelected ? 6 : 2, offset: const Offset(0, 2))],
             ),
             child: isSelected ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
           ),
@@ -1191,7 +1191,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFF2563EB).withOpacity(0.05) : Colors.white,
+              color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.05) : Colors.white,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: isSelected ? const Color(0xFF2563EB) : Colors.grey.shade200, width: 1),
             ),

@@ -61,9 +61,9 @@ const CompanyApplications = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const [selectedAppId, setSelectedAppId] = useState(null);
+  const [, setSelectedAppId] = useState(null);
   const [cvHtml, setCvHtml] = useState("");
-  const [cvCss, setCvCss] = useState("");
+  const [, setCvCss] = useState("");
   const [loadingCv, setLoadingCv] = useState(false);
   const [showCvModal, setShowCvModal] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -172,7 +172,7 @@ const CompanyApplications = () => {
     try {
       const { data } = await customFetch.get("/application/company");
       setApplications(data.applications || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load student applications");
     } finally {
       setLoading(false);

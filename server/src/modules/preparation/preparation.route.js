@@ -14,6 +14,8 @@ import {
   bulkUploadQuestions,
   importQuestions,
   getAllQuestions,
+  getQuestionVersions,
+  transitionQuestionLifecycle,
   updateQuestion,
   deleteQuestion,
   getPracticeQuestions,
@@ -165,6 +167,18 @@ router.patch(
   requireRole(...PREP_EDITOR_ROLES),
   requirePermission(PERMISSIONS.PREP_QUESTION_UPDATE),
   updateQuestion,
+);
+router.get(
+  "/questions/:id/versions",
+  requireRole(...PREP_ADMIN_ROLES),
+  requirePermission(PERMISSIONS.PREP_QUESTION_VIEW),
+  getQuestionVersions,
+);
+router.patch(
+  "/questions/:id/lifecycle",
+  requireRole(...PREP_EDITOR_ROLES),
+  requirePermission(PERMISSIONS.PREP_QUESTION_UPDATE),
+  transitionQuestionLifecycle,
 );
 router.delete(
   "/questions/:id",

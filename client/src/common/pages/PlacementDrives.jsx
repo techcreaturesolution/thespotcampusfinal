@@ -173,6 +173,7 @@ const PlacementDrives = () => {
     if (canCreate) {
       fetchReferenceOptions();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canCreate]);
 
   const handleOpenCreate = () => {

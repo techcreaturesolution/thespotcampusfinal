@@ -80,7 +80,7 @@ const ManageCvTemplates = () => {
       await customFetch.delete(`/cv-templates/admin/${id}`);
       toast.success("Template deleted successfully");
       fetchTemplates();
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete template");
     }
   };

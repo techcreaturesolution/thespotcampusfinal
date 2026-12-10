@@ -1,11 +1,41 @@
 import mongoose from "mongoose";
-import Notification, { NotificationPreference } from "./notification.model.js";
+import Notification, {
+  NotificationPreference,
+  tbl_training_notification_template,
+} from "./notification.model.js";
 import { renderDriveNotificationTemplate } from "./notification.templates.js";
 import { sendEmail } from "../../utils/sendEmail.js";
 import { resolveCanonicalStudentInstituteId, resolveCanonicalTpoInstituteId } from "../../utils/instituteScope.js";
 import tbl_tpo from "../tpo/tpo.model.js";
 import tbl_student from "../student/student.model.js";
 import { BadRequestError, NotFoundError, UnauthorizedError } from "../../errors/customErrors.js";
+
+const CHANNEL_WEBHOOK_ENV = Object.freeze({
+  SMS: "SMS_WEBHOOK_URL",
+  WHATSAPP: "WHATSAPP_WEBHOOK_URL",
+  PUSH: "PUSH_WEBHOOK_URL",
+});
+
+export async function deliverExternalChannel({ channel, to, title, message }) {
+  const envKey = CHANNEL_WEBHOOK_ENV[channel];
+  const webhookUrl = envKey ? process.env[envKey] : "";
+  if (!webhookUrl) {
+    return { ok: false, skipped: true, reason: `${channel}_PROVIDER_NOT_CONFIGURED` };
+  }
+  try {
+    const resp = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channel, to, title, message }),
+    });
+    if (!resp.ok) {
+      return { ok: false, skipped: false, reason: `${channel}_HTTP_${resp.status}` };
+    }
+    return { ok: true, skipped: false, reason: "" };
+  } catch (err) {
+    return { ok: false, skipped: false, reason: err?.message || `${channel}_DELIVERY_FAILED` };
+  }
+}
 
 function canExecuteModelOp(model, methodName) {
   if (mongoose.connection.readyState === 1) return true;
@@ -512,6 +542,11 @@ export async function getNotificationPreferences(actor) {
       institute_id: instituteId ? String(instituteId) : null,
       in_app_enabled: true,
       email_enabled: true,
+      sms_enabled: false,
+      whatsapp_enabled: false,
+      push_enabled: true,
+      phone_number: "",
+      push_tokens: [],
       reminders_enabled: true,
     }
   );
@@ -533,6 +568,21 @@ export async function updateNotificationPreferences(payload = {}, actor) {
   if (payload.email_enabled !== undefined) {
     setFields.email_enabled = Boolean(payload.email_enabled);
   }
+  if (payload.sms_enabled !== undefined) {
+    setFields.sms_enabled = Boolean(payload.sms_enabled);
+  }
+  if (payload.whatsapp_enabled !== undefined) {
+    setFields.whatsapp_enabled = Boolean(payload.whatsapp_enabled);
+  }
+  if (payload.push_enabled !== undefined) {
+    setFields.push_enabled = Boolean(payload.push_enabled);
+  }
+  if (payload.phone_number !== undefined) {
+    setFields.phone_number = String(payload.phone_number || "").trim().slice(0, 32);
+  }
+  if (Array.isArray(payload.push_tokens)) {
+    setFields.push_tokens = payload.push_tokens.map((t) => String(t).trim()).filter(Boolean).slice(0, 10);
+  }
   if (payload.reminders_enabled !== undefined) {
     setFields.reminders_enabled = Boolean(payload.reminders_enabled);
   }
@@ -547,4 +597,83 @@ export async function updateNotificationPreferences(payload = {}, actor) {
   ).lean();
 
   return updated;
+}
+
+export async function listNotificationTemplates(actor) {
+  if (!actor || !actor.userId) {
+    throw new UnauthorizedError("Authentication required");
+  }
+  const instituteId = await resolveNotificationActorInstituteId(actor);
+  const filter = instituteId
+    ? { $or: [{ institute_id: new mongoose.Types.ObjectId(instituteId) }, { institute_id: null }] }
+    : {};
+  return tbl_training_notification_template.find(filter).sort({ createdAt: -1 }).lean();
+}
+
+export async function createNotificationTemplate(payload = {}, actor) {
+  if (!actor || !actor.userId) {
+    throw new UnauthorizedError("Authentication required");
+  }
+  const instituteId = await resolveNotificationActorInstituteId(actor);
+  if (actor.role !== "Admin" && !instituteId) {
+    throw new UnauthorizedError("Unable to resolve institute scope");
+  }
+  const name = String(payload.name || "").trim();
+  const category = String(payload.category || "GENERAL").trim();
+  const title_template = String(payload.title_template || "").trim();
+  const message_template = String(payload.message_template || "").trim();
+  if (!name || !title_template || !message_template) {
+    throw new BadRequestError("name, title_template, and message_template are required");
+  }
+  return tbl_training_notification_template.create({
+    institute_id: instituteId ? new mongoose.Types.ObjectId(instituteId) : null,
+    name,
+    category,
+    title_template,
+    message_template,
+    action_url_template: String(payload.action_url_template || "/dashboard/notifications").trim(),
+    priority: ["LOW", "NORMAL", "HIGH", "CRITICAL"].includes(payload.priority) ? payload.priority : "NORMAL",
+    is_active: payload.is_active !== false,
+    created_by: mongoose.Types.ObjectId.isValid(actor.userId) ? new mongoose.Types.ObjectId(actor.userId) : null,
+  });
+}
+
+export async function updateNotificationTemplate(templateId, payload = {}, actor) {
+  if (!mongoose.Types.ObjectId.isValid(templateId)) {
+    throw new BadRequestError("Invalid template ID");
+  }
+  const existing = await tbl_training_notification_template.findById(templateId);
+  if (!existing) throw new NotFoundError("Notification template not found");
+
+  const instituteId = await resolveNotificationActorInstituteId(actor);
+  if (actor.role !== "Admin" && existing.institute_id && String(existing.institute_id) !== String(instituteId)) {
+    throw new UnauthorizedError("Cross-institute template access denied");
+  }
+
+  for (const field of ["name", "category", "title_template", "message_template", "action_url_template"]) {
+    if (payload[field] !== undefined) existing[field] = String(payload[field]).trim();
+  }
+  if (["LOW", "NORMAL", "HIGH", "CRITICAL"].includes(payload.priority)) {
+    existing.priority = payload.priority;
+  }
+  if (payload.is_active !== undefined) {
+    existing.is_active = Boolean(payload.is_active);
+  }
+  await existing.save();
+  return existing;
+}
+
+export async function deleteNotificationTemplate(templateId, actor) {
+  if (!mongoose.Types.ObjectId.isValid(templateId)) {
+    throw new BadRequestError("Invalid template ID");
+  }
+  const existing = await tbl_training_notification_template.findById(templateId);
+  if (!existing) throw new NotFoundError("Notification template not found");
+
+  const instituteId = await resolveNotificationActorInstituteId(actor);
+  if (actor.role !== "Admin" && existing.institute_id && String(existing.institute_id) !== String(instituteId)) {
+    throw new UnauthorizedError("Cross-institute template access denied");
+  }
+  await tbl_training_notification_template.findByIdAndDelete(templateId);
+  return { deleted: true };
 }

@@ -24,7 +24,7 @@ import {
 } from "./certificate.controller.js";
 
 const router = Router();
-const MANAGER_ROLES = ["Admin", "TPO", "College"];
+const MANAGER_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
 
 // Public rate-limited verification endpoint
 router.route("/verify/:certificateId").get(generalLimiter, verifyCertificatePublicHandler);

@@ -1,11 +1,15 @@
 import { StatusCodes } from "http-status-codes";
 import {
+  createNotificationTemplate,
+  deleteNotificationTemplate,
   getNotificationPreferences,
   getUnreadNotificationCount,
+  listNotificationTemplates,
   listUserNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   updateNotificationPreferences,
+  updateNotificationTemplate,
 } from "./notification.service.js";
 
 export const listUserNotificationsHandler = async (req, res) => {
@@ -36,4 +40,24 @@ export const getNotificationPreferencesHandler = async (req, res) => {
 export const updateNotificationPreferencesHandler = async (req, res) => {
   const preferences = await updateNotificationPreferences(req.body || {}, req.user);
   res.status(StatusCodes.OK).json({ msg: "Notification preferences updated", preferences });
+};
+
+export const listNotificationTemplatesHandler = async (req, res) => {
+  const templates = await listNotificationTemplates(req.user);
+  res.status(StatusCodes.OK).json({ templates });
+};
+
+export const createNotificationTemplateHandler = async (req, res) => {
+  const template = await createNotificationTemplate(req.body || {}, req.user);
+  res.status(StatusCodes.CREATED).json({ msg: "Notification template created", template });
+};
+
+export const updateNotificationTemplateHandler = async (req, res) => {
+  const template = await updateNotificationTemplate(req.params.id, req.body || {}, req.user);
+  res.status(StatusCodes.OK).json({ msg: "Notification template updated", template });
+};
+
+export const deleteNotificationTemplateHandler = async (req, res) => {
+  const result = await deleteNotificationTemplate(req.params.id, req.user);
+  res.status(StatusCodes.OK).json({ msg: "Notification template deleted", ...result });
 };

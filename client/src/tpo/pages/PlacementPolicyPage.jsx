@@ -9,7 +9,7 @@ export default function PlacementPolicyPage() {
   const [academicYear, setAcademicYear] = useState("2026-27");
   const [scope, setScope] = useState("INSTITUTION");
   const [minCgpa, setMinCgpa] = useState("6.5");
-  const [maxBacklogs, setMaxBacklogs] = useState("0");
+  const [maxBacklogs] = useState("0");
   const [statusMessage, setStatusMessage] = useState("");
 
   async function fetchPolicies() {

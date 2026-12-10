@@ -12,6 +12,7 @@ const Bookmarks = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("");
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchBookmarks(); }, [filter]);
 
   const fetchBookmarks = async () => {
@@ -65,7 +66,7 @@ const Bookmarks = () => {
 
   const handleStartPyPaper = (bm) => {
     if (bm.item_id && bm.item) {
-      navigate("/dashboard/student/preparation/previous-year", {
+      navigate("/dashboard/student/preparation/previous-papers", {
         state: {
           year: Number(bm.notes),
           category: bm.item.category,

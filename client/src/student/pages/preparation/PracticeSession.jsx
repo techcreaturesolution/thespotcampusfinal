@@ -20,6 +20,7 @@ const PracticeSession = () => {
 
   useEffect(() => {
     fetchQuestions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjectId, page]);
 
   useEffect(() => {

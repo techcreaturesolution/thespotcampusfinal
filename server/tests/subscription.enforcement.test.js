@@ -124,13 +124,19 @@ describe("Subscription Enforcement Security & Regression Tests", () => {
     expect(rCv.body.reason).toBe("feature_restricted");
   });
 
-  it("Exempts Admin but blocks unauthorized roles (Company/Recruiter/College/TPO/University -> 403)", async () => {
-    const adminTok = createJWT({ userId: adminId, role: "Admin" });
-    expect((await request(app).get("/api/preparation/test").set("Authorization", `Bearer ${adminTok}`)).status).toBe(200);
+  it("Exempts Admin/College/TPO on preparation but blocks unauthorized roles (Company/Recruiter/University -> 403)", async () => {
+    for (const exemptRole of ["Admin", "College", "TPO"]) {
+      const tok = createJWT({ userId: adminId, role: exemptRole });
+      expect((await request(app).get("/api/preparation/test").set("Authorization", `Bearer ${tok}`)).status).toBe(200);
+    }
+
+    for (const role of ["Company", "Recruiter", "University"]) {
+      const tok = createJWT({ userId: companyId, role });
+      expect((await request(app).get("/api/preparation/test").set("Authorization", `Bearer ${tok}`)).status).toBe(403);
+    }
 
     for (const role of ["Company", "Recruiter", "College", "TPO", "University"]) {
       const tok = createJWT({ userId: companyId, role });
-      expect((await request(app).get("/api/preparation/test").set("Authorization", `Bearer ${tok}`)).status).toBe(403);
       expect((await request(app).post("/api/cv-templates/compile").set("Authorization", `Bearer ${tok}`)).status).toBe(403);
     }
   });

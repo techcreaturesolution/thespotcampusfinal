@@ -1,12 +1,20 @@
+import mongoose from "mongoose";
 import tbl_college from "./college.model.js";
 import tbl_degree from "../degree/degree.model.js";
 import tbl_tpo from "../tpo/tpo.model.js";
 import { StatusCodes } from "http-status-codes";
 import { NotFoundError } from "../../errors/customErrors.js";
+import { STATUS, COMPANY_VERIFICATION_STATUS } from "../../utils/constants.js";
 import { hashPassword } from "../../utils/passwordUtils.js";
 import { isEmailExists } from "../../utils/emailCheck.js";
 import cloudinary from "cloudinary";
 import { promises as fs } from "fs";
+
+async function cleanupTempFile(file) {
+  if (file?.path) {
+    await fs.unlink(file.path).catch(() => {});
+  }
+}
 
 export const getAllColleges = async (req, res) => {
   try {
@@ -34,27 +42,77 @@ export const getAllColleges = async (req, res) => {
 };
 
 export const createCollege = async (req, res) => {
+  let uploadedPublicId = null;
   try {
-    const emailConflict = await isEmailExists(req.body.college_email);
+    const { college_name, college_email, college_password } = req.body || {};
+    if (!college_name || !college_email || !college_password) {
+      await cleanupTempFile(req.file);
+      return res
+        .status(StatusCodes.BAD_REQUEST)
+        .json({ msg: "college_name, college_email, and college_password are required" });
+    }
+
+    const normalizedEmail = String(college_email).trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      await cleanupTempFile(req.file);
+      return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Invalid college_email format" });
+    }
+
+    if (String(college_password).length < 6) {
+      await cleanupTempFile(req.file);
+      return res.status(StatusCodes.BAD_REQUEST).json({ msg: "college_password must be at least 6 characters" });
+    }
+
+    const emailConflict = await isEmailExists(normalizedEmail);
     if (emailConflict) {
+      await cleanupTempFile(req.file);
       return res
         .status(StatusCodes.BAD_REQUEST)
         .json({ msg: "Email is already registered on this platform" });
     }
 
-    const hashedPassword = await hashPassword(req.body.college_password);
-    req.body.college_password = hashedPassword;
+    const hashedPassword = await hashPassword(String(college_password));
+
+    const createData = {
+      college_name: String(college_name).trim(),
+      college_email: normalizedEmail,
+      college_password: hashedPassword,
+      role: "College",
+      college_verified: COMPANY_VERIFICATION_STATUS.PENDING,
+      college_status: STATUS.ACTIVE,
+    };
+
+    if (req.body.college_university_id) {
+      const univId = String(req.body.college_university_id).trim();
+      if (!mongoose.Types.ObjectId.isValid(univId)) {
+        await cleanupTempFile(req.file);
+        return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Invalid college_university_id" });
+      }
+      createData.college_university_id = univId;
+    }
+
+    for (const field of ["college_code", "college_address", "college_contact", "college_website"]) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field) && req.body[field] !== undefined) {
+        createData[field] = String(req.body[field]).trim();
+      }
+    }
 
     if (req.file) {
       const response = await cloudinary.v2.uploader.upload(req.file.path);
-      await fs.unlink(req.file.path);
-      req.body.college_logo = response.secure_url;
-      req.body.college_logoPublicID = response.public_id;
+      await cleanupTempFile(req.file);
+      createData.college_logo = response.secure_url;
+      createData.college_logoPublicID = response.public_id;
+      uploadedPublicId = response.public_id;
     }
 
-    await tbl_college.create(req.body);
-    res.status(StatusCodes.CREATED).json({ msg: "College created" });
+    const college = await tbl_college.create(createData);
+    res.status(StatusCodes.CREATED).json({ msg: "College created", college });
   } catch (error) {
+    await cleanupTempFile(req.file);
+    if (uploadedPublicId) {
+      await cloudinary.v2.uploader.destroy(uploadedPublicId).catch(() => {});
+    }
     res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
 };

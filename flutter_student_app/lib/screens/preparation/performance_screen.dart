@@ -129,7 +129,7 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
                                         borderRadius: BorderRadius.circular(20),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: const Color(0xFF3B82F6).withOpacity(0.2),
+                                            color: const Color(0xFF3B82F6).withValues(alpha: 0.2),
                                             blurRadius: 16,
                                             offset: const Offset(0, 8),
                                           )
@@ -217,7 +217,7 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -429,7 +429,7 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: iconBgColor ?? titleColor.withOpacity(0.15), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: iconBgColor ?? titleColor.withValues(alpha: 0.15), shape: BoxShape.circle),
                 child: Icon(titleIcon, color: titleColor, size: 16),
               ),
               const SizedBox(width: 12),
@@ -466,7 +466,7 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),

@@ -206,12 +206,13 @@ function setupCommonStubs({
   StudentSkill.find = () => chainLean([]);
   Certification.find = () => chainLean([]);
 
-  tbl_payment.findOne = async () => ({
-    _id: new mongoose.Types.ObjectId(),
-    user_id: studentId,
-    status: "Paid",
-    expires_at: futureDate,
-  });
+  tbl_payment.findOne = () =>
+    chainLean({
+      _id: new mongoose.Types.ObjectId(),
+      user_id: studentId,
+      status: "Paid",
+      expires_at: futureDate,
+    });
 
   tbl_resume.findOne = () => {
     const doc = {

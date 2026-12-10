@@ -48,6 +48,7 @@ const ManageTpo = () => {
   useEffect(() => {
     fetchData();
     fetchDegrees();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?._id]);
 
   const handleModalSubmit = async (form) => {

@@ -146,6 +146,7 @@ const EligibilityRulesSection = ({ jobId }) => {
       .catch(() => {
         setCourses([]);
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
   useEffect(() => {
@@ -162,8 +163,6 @@ const EligibilityRulesSection = ({ jobId }) => {
         setSkillsList([]);
       });
   }, [isSkills, skillQuery]);
-
-  const rules = ruleSet?.rootGroup?.rules || [];
 
   const skillNameMap = skillsList.reduce((acc, s) => {
     if (s?._id) acc[String(s._id)] = s.name || s.skill_name || String(s._id);

@@ -63,12 +63,18 @@ export async function getActiveCompanySubscription(companyId) {
  */
 export async function processRazorpayWebhook(rawBody, signatureHeader) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || "placeholder_secret";
-  const payloadStr = typeof rawBody === "string" ? rawBody : JSON.stringify(rawBody || {});
+  const payloadStr = Buffer.isBuffer(rawBody)
+    ? rawBody.toString("utf8")
+    : typeof rawBody === "string"
+      ? rawBody
+      : JSON.stringify(rawBody || {});
   if (!verifyRazorpaySignature(payloadStr, signatureHeader, secret)) {
     return { ok: false, status: 400, msg: "Invalid webhook signature" };
   }
 
-  const event = typeof rawBody === "string" ? JSON.parse(rawBody) : rawBody;
+  const event = typeof payloadStr === "string" && (Buffer.isBuffer(rawBody) || typeof rawBody === "string")
+    ? JSON.parse(payloadStr)
+    : rawBody;
   const eventType = event?.event;
   const entity = event?.payload?.payment?.entity;
   const orderId = entity?.order_id;

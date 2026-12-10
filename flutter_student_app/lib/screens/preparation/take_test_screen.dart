@@ -472,7 +472,7 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: Colors.black.withValues(alpha: 0.04),
                           blurRadius: 16,
                           offset: const Offset(0, 8),
                         )
@@ -507,7 +507,7 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
                           ),
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: isSelected ? [
-                            BoxShadow(color: const Color(0xFF3B82F6).withOpacity(0.1), blurRadius: 8, offset: const Offset(0, 4))
+                            BoxShadow(color: const Color(0xFF3B82F6).withValues(alpha: 0.1), blurRadius: 8, offset: const Offset(0, 4))
                           ] : [],
                         ),
                         child: Row(
@@ -560,7 +560,7 @@ class _TakeTestScreenState extends State<TakeTestScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -4))
+                BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -4))
               ]
             ),
             child: Row(

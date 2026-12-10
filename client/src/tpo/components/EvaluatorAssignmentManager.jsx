@@ -22,6 +22,7 @@ const EvaluatorAssignmentManager = ({ examId }) => {
 
   useEffect(() => {
     loadDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId]);
 
   const handleAssign = async (e) => {

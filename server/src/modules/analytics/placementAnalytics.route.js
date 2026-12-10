@@ -24,7 +24,7 @@ import {
 } from "./placementAnalytics.controller.js";
 
 const router = Router();
-const ANALYTICS_ROLES = ["Admin", "TPO", "College"];
+const ANALYTICS_ROLES = ["Admin", "TPO", "College", "University", "Academic & Training Coordinator"];
 
 router
   .route("/placement-percentage")

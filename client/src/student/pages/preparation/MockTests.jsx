@@ -17,6 +17,7 @@ const MockTests = () => {
   useEffect(() => {
     fetchMockTests();
     fetchBookmarks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter]);
 
   const fetchMockTests = async () => {

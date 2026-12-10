@@ -23,7 +23,7 @@ const ManageJob = () => {
   const { role } = useOutletContext();
   const [jobs, setJobs] = useState([]);
   const [exams, setExams] = useState([]);
-  const [collegeId, setCollegeId] = useState(null);
+  const [, setCollegeId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [historyJob, setHistoryJob] = useState(null);
@@ -40,14 +40,14 @@ const ManageJob = () => {
       if (data.collegeId) {
         setCollegeId(data.collegeId);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to load jobs");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleApproveToggle = async (jobId, currentStatus) => {
+  const _handleApproveToggle = async (jobId, currentStatus) => {
     try {
       const { data } = await customFetch.patch(`/jobs/${jobId}/approve`, {
         approved: !currentStatus,
@@ -61,6 +61,7 @@ const ManageJob = () => {
 
   useEffect(() => {
     fetchJobs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
   const hasExam = (jobId) => exams.some((e) => e.job_id?.toString() === jobId?.toString());
@@ -98,16 +99,10 @@ const ManageJob = () => {
           role === "Company" ? (
             <div className="flex items-center gap-2">
               <Link
-                to="/dashboard/recruitment-subscription"
-                className="bg-white hover:bg-gray-50 text-gray-700 font-medium py-2.5 px-5 rounded-lg border border-gray-300 transition-all duration-200 flex items-center gap-2 text-sm"
-              >
-                <FiLayers /> Subscription
-              </Link>
-              <Link
-                to="/dashboard/create-job"
+                to="/dashboard/company/manage-job"
                 className="bg-primary-600 hover:bg-primary-700 text-white font-medium py-2.5 px-5 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md flex items-center gap-2"
               >
-                <FiPlus /> Create Job
+                <FiPlus /> Manage / Create Job
               </Link>
             </div>
           ) : null

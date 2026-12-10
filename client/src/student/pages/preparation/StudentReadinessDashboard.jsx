@@ -99,43 +99,43 @@ const StudentReadinessDashboard = () => {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            to="/student/alumni"
+            to="/dashboard/student/alumni"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
           >
             Alumni Network
           </Link>
           <Link
-            to="/student/career-events"
+            to="/dashboard/student/career-events"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
           >
             Career Events
           </Link>
           <Link
-            to="/student/performance-insights"
+            to="/dashboard/student/performance-insights"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
           >
             AI Insights
           </Link>
           <Link
-            to="/student/career-recommendations"
+            to="/dashboard/student/career-recommendations"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
           >
             Career Recommendations
           </Link>
           <Link
-            to="/student/mock-interview"
+            to="/dashboard/student/mock-interview"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
           >
             AI Mock Interview
           </Link>
           <Link
-            to="/student/missing-skills"
+            to="/dashboard/student/missing-skills"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
           >
             Missing Skills
           </Link>
           <Link
-            to="/student/career-assistant"
+            to="/dashboard/student/career-assistant"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"
           >
             AI Career Assistant
@@ -268,10 +268,10 @@ const StudentReadinessDashboard = () => {
           <div className="bg-white p-4 rounded-2xl border border-slate-200 text-xs space-y-2">
             <h4 className="text-sm font-bold text-slate-900">Quick Action Links</h4>
             <div className="flex flex-wrap gap-2">
-              <Link to="/dashboard/student/preparation/coding" className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Practice Coding</Link>
+              <Link to="/dashboard/student/preparation/coding-library" className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Practice Coding</Link>
               <Link to="/dashboard/student/preparation/mock-tests" className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Aptitude Mock Tests</Link>
               <Link to="/dashboard/student/preparation/training" className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Training Programs</Link>
-              <Link to="/dashboard/student/interviews" className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Interviews</Link>
+              <Link to="/dashboard/student/my-interviews" className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">Interviews</Link>
             </div>
           </div>
         </div>

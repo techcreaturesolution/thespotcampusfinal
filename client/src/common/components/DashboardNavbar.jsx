@@ -21,7 +21,7 @@ const DashboardNavbar = ({ user, role, setSidebarOpen }) => {
     user?.university_logo ||
     user?.tpo_image;
 
-  const profilePath = `/dashboard/${role?.toLowerCase()}/profile`;
+  const profilePath = "/dashboard/profile";
 
   return (
     <header className="bg-[#f8f9ff]/85 backdrop-blur-md border-b border-slate-200/60 px-6 h-16 flex items-center justify-between sticky top-0 z-40">

@@ -64,6 +64,56 @@ const QuestionSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    lifecycle_status: {
+      type: String,
+      enum: ["DRAFT", "REVIEW", "APPROVED", "PUBLISHED", "ARCHIVED"],
+      default: "PUBLISHED",
+      index: true,
+    },
+    version: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+    version_history: [
+      {
+        version: { type: Number, required: true },
+        question_text: { type: String, required: true },
+        options: [
+          {
+            text: { type: String, required: true },
+            is_correct: { type: Boolean, default: false },
+          },
+        ],
+        correct_option_index: { type: Number, required: true },
+        explanation: { type: String, default: "" },
+        difficulty: { type: String, default: "medium" },
+        lifecycle_status: { type: String, default: "PUBLISHED" },
+        updated_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+        change_note: { type: String, default: "" },
+        snapshot_at: { type: Date, default: Date.now },
+      },
+    ],
+    review_notes: {
+      type: String,
+      default: "",
+    },
+    reviewed_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    reviewed_at: {
+      type: Date,
+      default: null,
+    },
+    published_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    published_at: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -71,6 +121,7 @@ const QuestionSchema = new mongoose.Schema(
 QuestionSchema.index({ subject_id: 1, difficulty: 1 });
 QuestionSchema.index({ company_name: 1, is_previous_year: 1 });
 QuestionSchema.index({ is_active: 1, difficulty: 1 });
+QuestionSchema.index({ lifecycle_status: 1, is_active: 1, difficulty: 1 });
 QuestionSchema.index({ tags: 1 });
 
 export default mongoose.models.tbl_prep_question || mongoose.model("tbl_prep_question", QuestionSchema);

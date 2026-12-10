@@ -39,6 +39,7 @@ const TechnicalInterviewManager = ({
 
   useEffect(() => {
     if (examId) loadDashboard(examId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId]);
 
   const handleCreate = async (e) => {

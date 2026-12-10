@@ -16,8 +16,8 @@ import {
 } from "./placementPolicy.controller.js";
 
 const router = express.Router();
-const POLICY_AUTHORS = ["Admin", "TPO", "College"];
-const POLICY_APPROVERS = ["Admin", "College"];
+const POLICY_AUTHORS = ["Admin", "TPO", "College", "University"];
+const POLICY_APPROVERS = ["Admin", "College", "University"];
 
 router.route("/").post(authorizePermissions(...POLICY_AUTHORS), createPolicyHandler).get(listPoliciesHandler);
 router.route("/evaluate-eligibility").post(evaluateEligibilityHandler);

@@ -213,12 +213,13 @@ function setupShortlistEnv({ instId, companyA, companyB, minCgpa = 7.0, studentC
   Certification.find = () => chainLean([]);
   JobResumeConfig.findOne = () => chainLean(null);
   ResumeVersion.findOne = () => chainLean(null);
-  tbl_payment.findOne = async (q) => ({
-    _id: new mongoose.Types.ObjectId(),
-    user_id: q.user_id,
-    status: "Paid",
-    expires_at: futureDate,
-  });
+  tbl_payment.findOne = (q) =>
+    chainLean({
+      _id: new mongoose.Types.ObjectId(),
+      user_id: q.user_id,
+      status: "Paid",
+      expires_at: futureDate,
+    });
   tbl_resume.findOne = (q) =>
     chainLean({
       _id: new mongoose.Types.ObjectId(),

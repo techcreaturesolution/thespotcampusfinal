@@ -216,7 +216,7 @@ class _PlansScreenState extends State<PlansScreen> {
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF10B981).withOpacity(0.2),
+                              color: const Color(0xFF10B981).withValues(alpha: 0.2),
                               blurRadius: 10,
                               offset: const Offset(0, 4),
                             ),
@@ -228,7 +228,7 @@ class _PlansScreenState extends State<PlansScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.white.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: const Text(
@@ -254,7 +254,7 @@ class _PlansScreenState extends State<PlansScreen> {
                             Text(
                               'Expires on: ${_formatExpiryDate(_currentSub!['expires_at'])}',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.9),
+                                color: Colors.white.withValues(alpha: 0.9),
                                 fontSize: 13,
                               ),
                             ),
@@ -312,13 +312,13 @@ class _PlansScreenState extends State<PlansScreen> {
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: index == 0
-                                    ? const Color(0xFF2563EB).withOpacity(0.5)
+                                    ? const Color(0xFF2563EB).withValues(alpha: 0.5)
                                     : const Color(0xFFE2E8F0),
                                 width: index == 0 ? 2 : 1,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.03),
+                                  color: Colors.black.withValues(alpha: 0.03),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),

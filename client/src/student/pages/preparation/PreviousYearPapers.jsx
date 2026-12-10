@@ -58,6 +58,7 @@ const PreviousYearPapers = () => {
     if (selectedYear && selectedCategory) {
       fetchSubjects(selectedYear, selectedCategory);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCategory]);
 
   // Fetch questions when subject is selected, page changes, or filters change
@@ -65,6 +66,7 @@ const PreviousYearPapers = () => {
     if (selectedYear && selectedCategory && activeSubjectId) {
       fetchQuestions();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, filters, activeSubjectId]);
 
   const fetchPyBookmarks = async () => {

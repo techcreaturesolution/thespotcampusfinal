@@ -4,18 +4,18 @@ import customFetch from "../../utils/customFetch";
 import { PERMISSIONS } from "../utils/roleUtils";
 
 const MODULE_CARDS = [
-  { perm: PERMISSIONS.EXAM_MANAGE, title: "Exam Management", desc: "Create and schedule placement exams within your college/department scope.", to: "/dashboard/academic-coordinator?tab=exams" },
-  { perm: PERMISSIONS.QUESTION_BANK_MANAGE, title: "Question Bank", desc: "Curate and categorize assessment questions.", to: "/dashboard/academic-coordinator?tab=questions" },
-  { perm: PERMISSIONS.TEST_SERIES_MANAGE, title: "Test Series", desc: "Organize structured multi-test preparation series.", to: "/dashboard/academic-coordinator?tab=test-series" },
-  { perm: PERMISSIONS.PRACTICE_TEST_MANAGE, title: "Practice Tests", desc: "Configure scheduled and topic-wise practice tests.", to: "/dashboard/academic-coordinator?tab=practice" },
-  { perm: PERMISSIONS.ASSIGNMENT_MANAGE, title: "Assignments", desc: "Manage student assignments, rubrics, and deadlines.", to: "/dashboard/academic-coordinator?tab=assignments" },
+  { perm: PERMISSIONS.EXAM_MANAGE, title: "Exam Management", desc: "Create and schedule placement exams within your college/department scope.", to: "/dashboard/admin/preparation/mock-tests" },
+  { perm: PERMISSIONS.QUESTION_BANK_MANAGE, title: "Question Bank", desc: "Curate and categorize assessment questions.", to: "/dashboard/admin/preparation/questions" },
+  { perm: PERMISSIONS.TEST_SERIES_MANAGE, title: "Test Series", desc: "Organize structured multi-test preparation series.", to: "/dashboard/admin/preparation/subjects" },
+  { perm: PERMISSIONS.PRACTICE_TEST_MANAGE, title: "Practice Tests", desc: "Configure scheduled and topic-wise practice tests.", to: "/dashboard/admin/preparation/mock-tests" },
+  { perm: PERMISSIONS.ASSIGNMENT_MANAGE, title: "Assignments", desc: "Manage student assignments, rubrics, and deadlines.", to: "/dashboard/admin/preparation/pdfs" },
   { perm: PERMISSIONS.EXAM_EVALUATION_MANAGE, title: "Exam Evaluation", desc: "Review submissions and coordinate grading.", to: "/dashboard/evaluator/assignments" },
-  { perm: PERMISSIONS.TRAINING_PROGRAM_MANAGE, title: "Training Programs", desc: "Design campus training tracks and curricula.", to: "/dashboard/academic-coordinator?tab=programs" },
-  { perm: PERMISSIONS.TRAINING_BATCH_MANAGE, title: "Training Batches", desc: "Manage assigned student batches and schedules.", to: "/dashboard/academic-coordinator?tab=batches" },
-  { perm: PERMISSIONS.ATTENDANCE_MANAGE, title: "Attendance", desc: "Track session attendance for assigned training batches.", to: "/dashboard/academic-coordinator?tab=attendance" },
-  { perm: PERMISSIONS.TRAINING_ASSESSMENT_MANAGE, title: "Training Assessments", desc: "Conduct batch-level skill assessments.", to: "/dashboard/academic-coordinator?tab=assessments" },
-  { perm: PERMISSIONS.CERTIFICATE_MANAGE, title: "Certificates", desc: "Issue and verify training completion certificates.", to: "/dashboard/academic-coordinator?tab=certificates" },
-  { perm: PERMISSIONS.STUDENT_PERFORMANCE_VIEW, title: "Student Performance", desc: "Monitor section-wise accuracy and improvement trends.", to: "/dashboard/academic-coordinator?tab=performance" },
+  { perm: PERMISSIONS.TRAINING_PROGRAM_MANAGE, title: "Training Programs", desc: "Design campus training tracks and curricula.", to: "/dashboard/training-manager" },
+  { perm: PERMISSIONS.TRAINING_BATCH_MANAGE, title: "Training Batches", desc: "Manage assigned student batches and schedules.", to: "/dashboard/training-manager" },
+  { perm: PERMISSIONS.ATTENDANCE_MANAGE, title: "Attendance", desc: "Track session attendance for assigned training batches.", to: "/dashboard/training-manager" },
+  { perm: PERMISSIONS.TRAINING_ASSESSMENT_MANAGE, title: "Training Assessments", desc: "Conduct batch-level skill assessments.", to: "/dashboard/training-manager" },
+  { perm: PERMISSIONS.CERTIFICATE_MANAGE, title: "Certificates", desc: "Issue and verify training completion certificates.", to: "/dashboard/training-manager" },
+  { perm: PERMISSIONS.STUDENT_PERFORMANCE_VIEW, title: "Student Performance", desc: "Monitor section-wise accuracy and improvement trends.", to: "/dashboard/training-manager" },
 ];
 
 export default function AcademicCoordinatorDashboard({ permissions: propPerms, scope: propScope }) {

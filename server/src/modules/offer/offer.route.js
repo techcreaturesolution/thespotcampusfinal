@@ -43,7 +43,7 @@ import {
 } from "./offer.controller.js";
 
 const router = Router();
-const OFFER_MANAGER_ROLES = ["Admin", "TPO", "College", "Company", "Recruiter"];
+const OFFER_MANAGER_ROLES = ["Admin", "TPO", "College", "University", "Company", "Recruiter"];
 
 router
   .route("/")

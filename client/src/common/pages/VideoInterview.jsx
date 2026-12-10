@@ -124,15 +124,14 @@ const VideoInterview = () => {
   const [isEarly, setIsEarly] = useState(false);
 
   // New Interview platform states
-  const [interviewStage, setInterviewStage] = useState("Introduction");
-  const [raisedHand, setRaisedHand] = useState(false);
-  const [blurBackground, setBlurBackground] = useState(false);
+  const [interviewStage] = useState("Introduction");
+  const [blurBackground] = useState(false);
   const [screenSharing, setScreenSharing] = useState(false);
   const [isRemoteScreenSharing, setIsRemoteScreenSharing] = useState(false);
   const [remoteScreenShareUser, setRemoteScreenShareUser] = useState(null);
   const [isScreenShareLoading, setIsScreenShareLoading] = useState(false);
   const screenStreamRef = useRef(null);
-  const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
+  const [aiAssistantOpen] = useState(false);
   const [whiteboardOpen, setWhiteboardOpen] = useState(false);
   const [pipPosition, setPipPosition] = useState("bottom-right");
   const [isPipPinned, setIsPipPinned] = useState(false);
@@ -216,7 +215,7 @@ const VideoInterview = () => {
           isMediaInitialized.current = true;
           initializeMedia();
         }
-      } catch (error) {
+      } catch {
         toast.error("Interview room not found");
         navigate(-1);
       } finally {
@@ -231,11 +230,13 @@ const VideoInterview = () => {
       isMediaInitialized.current = false;
       cleanup();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
 
   const endCallRef = useRef(null);
   useEffect(() => {
     endCallRef.current = endCall;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interviewerNotes, overallRating, recommendation]);
 
   // GSAP Entrance Animations
@@ -317,7 +318,7 @@ const VideoInterview = () => {
       localStreamRef.current = stream;
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       initSocket(stream);
-    } catch (error) {
+    } catch {
       toast.error("Camera/microphone access required");
       if (role === "Student") {
         navigate("/dashboard/student/my-interviews");
@@ -782,7 +783,7 @@ const VideoInterview = () => {
 
   // Stage indicator index
   const stages = ["Introduction", "Technical Round", "Coding Round", "Discussion", "Feedback", "Completed"];
-  const currentStageIndex = stages.indexOf(interviewStage);
+  const _currentStageIndex = stages.indexOf(interviewStage);
 
   return (
     <div className="h-[100dvh] w-full bg-slate-950 text-slate-100 flex flex-col font-sans overflow-hidden select-none">

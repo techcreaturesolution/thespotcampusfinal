@@ -37,7 +37,7 @@ const StudentInterviews = () => {
     try {
       const { data } = await customFetch.get("/interviews/student");
       setInterviews(data.interviews);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load interviews");
     } finally {
       setLoading(false);

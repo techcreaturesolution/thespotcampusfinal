@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
   FiCheck,
@@ -22,6 +23,7 @@ import {
   FiFilter,
 } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { normalizeRole } from "../../common/utils/roleUtils";
 import Loading from "../../common/components/Loading";
 import PageHeader from "../../common/components/PageHeader";
 import IconButton from "../../common/components/IconButton";
@@ -96,6 +98,8 @@ const readInitialFiltersFromUrl = () => {
 };
 
 const ManageCompany = () => {
+  const outlet = useOutletContext() || {};
+  const isAdmin = !outlet.role || normalizeRole(outlet.canonicalRole || outlet.role) === "Super Admin";
   const initialFilters = useMemo(() => readInitialFiltersFromUrl(), []);
   const [companies, setCompanies] = useState([]);
   const [facets, setFacets] = useState(null);
@@ -238,13 +242,15 @@ const ManageCompany = () => {
         subtitle="Manage canonical employer identities, metadata, lifecycle states, and recruiter verifications."
         badge={pendingCount > 0 ? `${pendingCount} pending` : `${pagination.total} total`}
         action={
-          <button
-            type="button"
-            onClick={() => setModalState({ isOpen: true, mode: "create", company: null })}
-            className="vibrant-btn text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-200 hover:opacity-95 active:scale-95 inline-flex items-center gap-2 text-sm shadow-md shadow-indigo-500/10"
-          >
-            <FiPlus className="w-4 h-4" /> Add Company
-          </button>
+          isAdmin ? (
+            <button
+              type="button"
+              onClick={() => setModalState({ isOpen: true, mode: "create", company: null })}
+              className="vibrant-btn text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-200 hover:opacity-95 active:scale-95 inline-flex items-center gap-2 text-sm shadow-md shadow-indigo-500/10"
+            >
+              <FiPlus className="w-4 h-4" /> Add Company
+            </button>
+          ) : null
         }
       />
 
@@ -614,7 +620,7 @@ const ManageCompany = () => {
                           >
                             <FiAward className="w-4 h-4 text-teal-700" />
                           </IconButton>
-                          {!isArchived && (
+                          {isAdmin && !isArchived && (
                             <IconButton
                               variant="neutral"
                               title="Edit Company"
@@ -623,7 +629,7 @@ const ManageCompany = () => {
                               <FiEdit2 className="w-4 h-4" />
                             </IconButton>
                           )}
-                          {getVerificationText(c.company_verified) !== "Approved" && !isArchived && (
+                          {isAdmin && getVerificationText(c.company_verified) !== "Approved" && !isArchived && (
                             <>
                               <IconButton
                                 variant="success"
@@ -641,7 +647,7 @@ const ManageCompany = () => {
                               </IconButton>
                             </>
                           )}
-                          {!isArchived && c.lifecycle_status === "Inactive" && (
+                          {isAdmin && !isArchived && c.lifecycle_status === "Inactive" && (
                             <IconButton
                               variant="success"
                               title="Activate Company"
@@ -650,7 +656,7 @@ const ManageCompany = () => {
                               <FiPlayCircle className="w-4 h-4" />
                             </IconButton>
                           )}
-                          {!isArchived && c.lifecycle_status === "Suspended" && (
+                          {isAdmin && !isArchived && c.lifecycle_status === "Suspended" && (
                             <IconButton
                               variant="success"
                               title="Reactivate Company"
@@ -659,7 +665,7 @@ const ManageCompany = () => {
                               <FiPlayCircle className="w-4 h-4" />
                             </IconButton>
                           )}
-                          {!isArchived && c.lifecycle_status === "Active" && (
+                          {isAdmin && !isArchived && c.lifecycle_status === "Active" && (
                             <IconButton
                               variant="neutral"
                               title="Suspend Company"
@@ -668,14 +674,16 @@ const ManageCompany = () => {
                               <FiPauseCircle className="w-4 h-4 text-amber-600" />
                             </IconButton>
                           )}
-                          <IconButton
-                            variant="neutral"
-                            title="Lifecycle & History"
-                            onClick={() => openLifecycleAction(c, null)}
-                          >
-                            <FiSliders className="w-4 h-4 text-[#3730a3]" />
-                          </IconButton>
-                          {isArchived ? (
+                          {isAdmin && (
+                            <IconButton
+                              variant="neutral"
+                              title="Lifecycle & History"
+                              onClick={() => openLifecycleAction(c, null)}
+                            >
+                              <FiSliders className="w-4 h-4 text-[#3730a3]" />
+                            </IconButton>
+                          )}
+                          {isAdmin && (isArchived ? (
                             <IconButton
                               variant="success"
                               title="Restore Archived Company"
@@ -691,7 +699,7 @@ const ManageCompany = () => {
                             >
                               <FiArchive className="w-4 h-4" />
                             </IconButton>
-                          )}
+                          ))}
                         </div>
                       </td>
                     </tr>

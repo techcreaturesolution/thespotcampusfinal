@@ -77,6 +77,7 @@ const OpeningList = () => {
       clearTimeout(timer);
       if (abortRef.current) abortRef.current.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, jobType, workMode, locationFilter, skillsFilter, sort, page]);
 
   const handleClearFilters = () => {

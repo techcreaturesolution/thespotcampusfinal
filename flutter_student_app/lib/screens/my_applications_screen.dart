@@ -233,7 +233,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                                                       width: 48,
                                                       height: 48,
                                                       decoration: BoxDecoration(
-                                                        color: avatarColor.withOpacity(0.08),
+                                                        color: avatarColor.withValues(alpha: 0.08),
                                                         borderRadius: BorderRadius.circular(12),
                                                       ),
                                                       child: Center(
@@ -279,7 +279,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
                                                     Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                                       decoration: BoxDecoration(
-                                                        color: statusColor.withOpacity(0.12),
+                                                        color: statusColor.withValues(alpha: 0.12),
                                                         borderRadius: BorderRadius.circular(20),
                                                       ),
                                                       child: Row(
@@ -412,7 +412,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: color, size: 20),

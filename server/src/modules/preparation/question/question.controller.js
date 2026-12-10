@@ -5,9 +5,51 @@ import Company from "../../company/company.model.js";
 import XLSX from "xlsx";
 import fs from "fs";
 
+export const QUESTION_LIFECYCLE_TRANSITIONS = Object.freeze({
+  DRAFT: ["REVIEW", "ARCHIVED"],
+  REVIEW: ["APPROVED", "DRAFT", "ARCHIVED"],
+  APPROVED: ["PUBLISHED", "REVIEW", "ARCHIVED"],
+  PUBLISHED: ["ARCHIVED", "DRAFT"],
+  ARCHIVED: ["DRAFT"],
+});
+
+const STUDENT_PUBLISHED_FILTER = {
+  is_active: true,
+  $or: [{ lifecycle_status: "PUBLISHED" }, { lifecycle_status: { $exists: false } }],
+};
+
+function buildQuestionSnapshot(q, { version, updatedBy = null, changeNote = "" }) {
+  return {
+    version,
+    question_text: q.question_text,
+    options: Array.isArray(q.options) ? q.options.map((o) => ({ text: o.text, is_correct: Boolean(o.is_correct) })) : [],
+    correct_option_index: q.correct_option_index,
+    explanation: q.explanation || "",
+    difficulty: q.difficulty || "medium",
+    lifecycle_status: q.lifecycle_status || "PUBLISHED",
+    updated_by: updatedBy,
+    change_note: changeNote,
+    snapshot_at: new Date(),
+  };
+}
+
 // Admin: Create question
 export const createQuestion = async (req, res) => {
-  const question = await Question.create(req.body);
+  const payload = { ...req.body };
+  const initialStatus = payload.lifecycle_status || "PUBLISHED";
+  payload.lifecycle_status = initialStatus;
+  if (payload.is_active === undefined) {
+    payload.is_active = initialStatus === "PUBLISHED";
+  }
+  payload.version = 1;
+  payload.version_history = [
+    buildQuestionSnapshot(payload, {
+      version: 1,
+      updatedBy: req.user?.userId || null,
+      changeNote: "Initial version",
+    }),
+  ];
+  const question = await Question.create(payload);
   res.status(StatusCodes.CREATED).json({ question });
 };
 
@@ -23,10 +65,11 @@ export const bulkUploadQuestions = async (req, res) => {
 
 // Admin: Get all questions (paginated)
 export const getAllQuestions = async (req, res) => {
-  const { subject_id, difficulty, company_name, is_previous_year, search, page = 1, limit = 20 } = req.query;
+  const { subject_id, difficulty, company_name, is_previous_year, lifecycle_status, search, page = 1, limit = 20 } = req.query;
   const filter = {};
   if (subject_id) filter.subject_id = subject_id;
   if (difficulty) filter.difficulty = difficulty;
+  if (lifecycle_status) filter.lifecycle_status = lifecycle_status;
   if (company_name) filter.company_name = { $regex: company_name, $options: "i" };
   if (is_previous_year === "true") filter.is_previous_year = true;
   if (search) filter.question_text = { $regex: search, $options: "i" };
@@ -49,11 +92,84 @@ export const getAllQuestions = async (req, res) => {
   });
 };
 
-// Admin: Update question
+// Admin: Update question (creates immutable version snapshot on content/lifecycle change)
 export const updateQuestion = async (req, res) => {
-  const question = await Question.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  const existing = await Question.findById(req.params.id);
+  if (!existing) return res.status(StatusCodes.NOT_FOUND).json({ msg: "Question not found" });
+
+  const nextVersion = (existing.version || 1) + 1;
+  Object.assign(existing, req.body);
+  existing.version = nextVersion;
+  existing.version_history = existing.version_history || [];
+  existing.version_history.push(
+    buildQuestionSnapshot(existing, {
+      version: nextVersion,
+      updatedBy: req.user?.userId || null,
+      changeNote: req.body?.change_note || "Updated question",
+    }),
+  );
+
+  await existing.save();
+  res.status(StatusCodes.OK).json({ question: existing });
+};
+
+// Admin/ATC: Transition question lifecycle (DRAFT -> REVIEW -> APPROVED -> PUBLISHED -> ARCHIVED)
+export const transitionQuestionLifecycle = async (req, res) => {
+  const question = await Question.findById(req.params.id);
   if (!question) return res.status(StatusCodes.NOT_FOUND).json({ msg: "Question not found" });
+
+  const currentStatus = question.lifecycle_status || "PUBLISHED";
+  const targetStatus = String(req.body?.lifecycle_status || "").toUpperCase();
+  const allowed = QUESTION_LIFECYCLE_TRANSITIONS[currentStatus] || [];
+
+  if (!allowed.includes(targetStatus)) {
+    return res.status(StatusCodes.BAD_REQUEST).json({
+      msg: `Invalid lifecycle transition from ${currentStatus} to ${targetStatus}`,
+      allowedTransitions: allowed,
+    });
+  }
+
+  const nextVersion = (question.version || 1) + 1;
+  question.lifecycle_status = targetStatus;
+  question.is_active = targetStatus === "PUBLISHED";
+  question.version = nextVersion;
+
+  if (req.body?.review_notes !== undefined) {
+    question.review_notes = String(req.body.review_notes);
+  }
+  if (targetStatus === "APPROVED") {
+    question.reviewed_by = req.user?.userId || null;
+    question.reviewed_at = new Date();
+  }
+  if (targetStatus === "PUBLISHED") {
+    question.published_by = req.user?.userId || null;
+    question.published_at = new Date();
+  }
+
+  question.version_history = question.version_history || [];
+  question.version_history.push(
+    buildQuestionSnapshot(question, {
+      version: nextVersion,
+      updatedBy: req.user?.userId || null,
+      changeNote: req.body?.change_note || `Lifecycle: ${currentStatus} -> ${targetStatus}`,
+    }),
+  );
+
+  await question.save();
   res.status(StatusCodes.OK).json({ question });
+};
+
+// Admin/ATC: Get question version snapshots
+export const getQuestionVersions = async (req, res) => {
+  const question = await Question.findById(req.params.id).select(
+    "version lifecycle_status version_history",
+  );
+  if (!question) return res.status(StatusCodes.NOT_FOUND).json({ msg: "Question not found" });
+  res.status(StatusCodes.OK).json({
+    current_version: question.version || 1,
+    lifecycle_status: question.lifecycle_status || "PUBLISHED",
+    versions: question.version_history || [],
+  });
 };
 
 // Admin: Delete question
@@ -67,7 +183,7 @@ export const deleteQuestion = async (req, res) => {
 export const getPracticeQuestions = async (req, res) => {
   const { subjectId } = req.params;
   const { limit = 20, difficulty, page = 1 } = req.query;
-  const filter = { subject_id: subjectId, is_active: true };
+  const filter = { subject_id: subjectId, ...STUDENT_PUBLISHED_FILTER };
   if (difficulty) filter.difficulty = difficulty;
   const skip = (Number(page) - 1) * Number(limit);
   const [questions, total] = await Promise.all([
@@ -80,7 +196,7 @@ export const getPracticeQuestions = async (req, res) => {
 // Student: Get previous year questions
 export const getPreviousYearQuestions = async (req, res) => {
   const { company_name, year, difficulty, subject_id, category, page = 1, limit = 20 } = req.query;
-  const filter = { is_previous_year: true, is_active: true };
+  const filter = { is_previous_year: true, ...STUDENT_PUBLISHED_FILTER };
   if (company_name) filter.company_name = { $regex: company_name, $options: "i" };
   if (year) filter.year = Number(year);
   if (difficulty) filter.difficulty = difficulty;
@@ -91,8 +207,8 @@ export const getPreviousYearQuestions = async (req, res) => {
   const [questions, total, companies, years] = await Promise.all([
     Question.find(filter).sort({ company_name: 1, year: -1 }).skip(skip).limit(Number(limit)),
     Question.countDocuments(filter),
-    Question.distinct("company_name", { is_previous_year: true, is_active: true, company_name: { $ne: "" } }),
-    Question.distinct("year", { is_previous_year: true, is_active: true, year: { $ne: null } }),
+    Question.distinct("company_name", { is_previous_year: true, ...STUDENT_PUBLISHED_FILTER, company_name: { $ne: "" } }),
+    Question.distinct("year", { is_previous_year: true, ...STUDENT_PUBLISHED_FILTER, year: { $ne: null } }),
   ]);
   res.status(StatusCodes.OK).json({ questions, total, companies, years, page: Number(page), totalPages: Math.ceil(total / Number(limit)) });
 };
@@ -100,7 +216,7 @@ export const getPreviousYearQuestions = async (req, res) => {
 // Student: Get previous year categories
 export const getPreviousYearCategories = async (req, res) => {
   const { year } = req.query;
-  const filter = { is_previous_year: true, is_active: true };
+  const filter = { is_previous_year: true, ...STUDENT_PUBLISHED_FILTER };
   if (year) filter.year = Number(year);
   
   const categories = await Question.distinct("category", filter);
@@ -110,7 +226,7 @@ export const getPreviousYearCategories = async (req, res) => {
 // Student: Get previous year subjects
 export const getPreviousYearSubjects = async (req, res) => {
   const { year, category } = req.query;
-  const filter = { is_previous_year: true, is_active: true };
+  const filter = { is_previous_year: true, ...STUDENT_PUBLISHED_FILTER };
   if (year) filter.year = Number(year);
   if (category) filter.category = category;
   

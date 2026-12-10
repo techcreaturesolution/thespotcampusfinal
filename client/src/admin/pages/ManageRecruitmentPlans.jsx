@@ -14,7 +14,7 @@ const ManageRecruitmentPlans = () => {
   const [editingPlan, setEditingPlan] = useState(null);
   const [subscriptions, setSubscriptions] = useState([]);
   const [studentPayments, setStudentPayments] = useState([]);
-  const [activeSubTab, setActiveSubTab] = useState("student");
+  const [activeSubTab] = useState("student");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ const ManageRecruitmentPlans = () => {
     try {
       const { data } = await customFetch.get("/recruitment-subscription/plans");
       setPlans(data.plans);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load plans");
     } finally {
       setLoading(false);
