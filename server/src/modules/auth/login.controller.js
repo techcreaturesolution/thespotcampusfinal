@@ -11,6 +11,11 @@ import { comparePassword } from "../../utils/passwordUtils.js";
 import { createJWT } from "../../utils/tokenUtils.js";
 import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
 import { extractUserPermissions, extractUserScope } from "../../rbac/rbac.service.js";
+import {
+  resolveUserInstituteId,
+  resolveUserUniversityId,
+} from "../../utils/instituteScope.js";
+import { computeNeedsProfileSetup } from "./user.controller.js";
 
 export const login = async (req, res) => {
   try {
@@ -184,12 +189,18 @@ export const login = async (req, res) => {
       }
     }
 
+    const instituteId = resolveUserInstituteId(user, canonicalRole, scope);
+    const universityId = resolveUserUniversityId(user, canonicalRole, scope);
+    const needsProfileSetup = computeNeedsProfileSetup(user, canonicalRole);
+
     const token = createJWT({
       userId: user._id,
       role: detectedRole,
       canonicalRole,
       permissions,
       scope,
+      instituteId,
+      universityId,
       ...extraJwtPayload,
     });
     const oneDay = 1000 * 60 * 60 * 24;
@@ -212,6 +223,9 @@ export const login = async (req, res) => {
       canonicalRole,
       permissions,
       scope,
+      instituteId,
+      universityId,
+      needsProfileSetup,
       ...(recruiterMemberships.length > 0 ? { recruiterMemberships } : {}),
     });
   } catch (error) {
@@ -299,12 +313,16 @@ export const getCurrentUser = async (req, res) => {
               : activeMemberships[0]?.company_id
                 ? String(activeMemberships[0].company_id)
                 : null;
+          const scope = extractUserScope(user);
           return res.status(StatusCodes.OK).json({
             user,
             role,
             canonicalRole,
             permissions: extractUserPermissions(user, role),
-            scope: extractUserScope(user),
+            scope,
+            instituteId: resolveUserInstituteId(user, canonicalRole, scope),
+            universityId: resolveUserUniversityId(user, canonicalRole, scope),
+            needsProfileSetup: computeNeedsProfileSetup(user, canonicalRole),
             activeCompanyId,
             recruiterMemberships: activeMemberships,
           });
@@ -330,7 +348,16 @@ export const getCurrentUser = async (req, res) => {
 
     const permissions = extractUserPermissions(user, role);
     const scope = extractUserScope(user);
-    res.status(StatusCodes.OK).json({ user, role, canonicalRole, permissions, scope });
+    res.status(StatusCodes.OK).json({
+      user,
+      role,
+      canonicalRole,
+      permissions,
+      scope,
+      instituteId: resolveUserInstituteId(user, canonicalRole, scope),
+      universityId: resolveUserUniversityId(user, canonicalRole, scope),
+      needsProfileSetup: computeNeedsProfileSetup(user, canonicalRole),
+    });
   } catch (error) {
     res
       .status(StatusCodes.INTERNAL_SERVER_ERROR)

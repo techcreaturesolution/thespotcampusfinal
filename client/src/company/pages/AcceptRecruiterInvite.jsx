@@ -52,10 +52,10 @@ const AcceptRecruiterInvite = () => {
             </p>
             <button
               type="button"
-              onClick={() => navigate("/sign-in")}
+              onClick={() => navigate("/sign-in?redirect=%2Fdashboard%2Fprofile-setup")}
               className="w-full py-2.5 rounded-xl bg-[#3730a3] text-white text-xs font-bold hover:bg-indigo-800"
             >
-              Continue to Sign In
+              Continue to Sign In &amp; Setup Profile
             </button>
           </div>
         ) : (

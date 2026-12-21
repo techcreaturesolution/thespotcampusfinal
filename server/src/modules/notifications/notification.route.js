@@ -8,6 +8,7 @@ import {
   listUserNotificationsHandler,
   markAllNotificationsReadHandler,
   markNotificationReadHandler,
+  sendNotificationHandler,
   updateNotificationPreferencesHandler,
   updateNotificationTemplateHandler,
 } from "./notification.controller.js";
@@ -18,6 +19,7 @@ const router = Router();
 const TEMPLATE_MANAGERS = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
 
 router.route("/").get(listUserNotificationsHandler);
+router.route("/send").post(authorizePermissions(...TEMPLATE_MANAGERS), sendNotificationHandler);
 router.route("/unread-count").get(getUnreadNotificationCountHandler);
 router.route("/read-all").post(markAllNotificationsReadHandler);
 router

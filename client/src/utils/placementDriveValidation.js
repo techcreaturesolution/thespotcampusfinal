@@ -21,7 +21,7 @@ export const COMMON_TIMEZONES = [
 ];
 
 export function canCreatePlacementDrive(role) {
-  return ["Admin", "College", "TPO"].includes(role);
+  return ["TPO", "TPO / Placement Officer", "Placement Officer"].includes(role);
 }
 
 export function validatePlacementDriveForm(form = {}) {

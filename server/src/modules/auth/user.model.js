@@ -113,6 +113,28 @@ const PlatformUserSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    designation: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: "",
+    },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+    linkedin_url: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
+    },
+    profile_setup_completed: {
+      type: Boolean,
+      default: false,
+    },
     is_active: {
       type: Boolean,
       default: true,

@@ -16,10 +16,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_ROOT = path.resolve(__dirname, "..");
 
 describe("S5-01 Client Placement Drive Validation & UI Wiring", () => {
-  it("canCreatePlacementDrive grants access only to Admin, College, and TPO", () => {
-    assert.equal(canCreatePlacementDrive("Admin"), true);
-    assert.equal(canCreatePlacementDrive("College"), true);
+  it("canCreatePlacementDrive grants access only to TPO", () => {
     assert.equal(canCreatePlacementDrive("TPO"), true);
+    assert.equal(canCreatePlacementDrive("TPO / Placement Officer"), true);
+    assert.equal(canCreatePlacementDrive("Admin"), false);
+    assert.equal(canCreatePlacementDrive("College"), false);
     assert.equal(canCreatePlacementDrive("Student"), false);
     assert.equal(canCreatePlacementDrive("Company"), false);
     assert.equal(canCreatePlacementDrive("Recruiter"), false);
@@ -227,8 +228,8 @@ describe("S5-01 Client Placement Drive Validation & UI Wiring", () => {
     assert.match(pageSrc, /disabled=\{submitting\}/);
     assert.doesNotMatch(pageSrc, /college_id/);
     assert.match(appSrc, /tpo\/placement-drives/);
-    assert.match(appSrc, /college\/placement-drives/);
-    assert.match(appSrc, /admin\/placement-drives/);
+    assert.doesNotMatch(appSrc, /college\/placement-drives/);
+    assert.doesNotMatch(appSrc, /admin\/placement-drives/);
     assert.match(appSrc, /student\/placement-drives/);
     assert.match(layoutSrc, /Placement Drives/);
   });

@@ -225,19 +225,19 @@ const StudentCareerAssistant = () => {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            to="/student/ai-history"
+            to="/dashboard/student/ai-history"
             className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             AI History
           </Link>
           <Link
-            to="/student/ai-usage"
+            to="/dashboard/student/ai-usage"
             className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             My AI Quotas
           </Link>
           <Link
-            to="/student/resume-analysis"
+            to="/dashboard/student/resume-analysis"
             className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             Resume Analysis

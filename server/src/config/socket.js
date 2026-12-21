@@ -7,6 +7,12 @@ export const setupSocketIO = (io) => {
       socket.join(`student-${data.studentId}`);
     });
 
+    socket.on("join-notifications", (data) => {
+      if (data?.userId) {
+        socket.join(`user-${String(data.userId)}`);
+      }
+    });
+
     socket.on("violation", (data) => {
       io.to(`exam-${data.examId}`).emit("student-violation", {
         studentId: data.studentId,

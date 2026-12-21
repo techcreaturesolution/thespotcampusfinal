@@ -61,6 +61,14 @@ customFetch.interceptors.request.use(
     if (activeCompanyId) {
       config.headers["x-company-id"] = activeCompanyId;
     }
+    const activeInstitutionId = localStorage.getItem("activeInstitutionId");
+    if (activeInstitutionId) {
+      if (/^[a-fA-F0-9]{24}$/.test(activeInstitutionId.trim())) {
+        config.headers["X-Institution-ID"] = activeInstitutionId.trim();
+      } else {
+        localStorage.removeItem("activeInstitutionId");
+      }
+    }
 
     // Apply auto-idempotency key for mutating requests (POST, PUT, PATCH, DELETE)
     const isMutating = ["post", "put", "patch", "delete"].includes(config.method?.toLowerCase());

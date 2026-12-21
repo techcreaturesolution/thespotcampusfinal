@@ -8,26 +8,32 @@ import { NotFoundError } from "../errors/customErrors.js";
  * fallbacks are isolated here solely for backward compatibility with unmigrated records.
  */
 
-export function resolveCanonicalStudentInstituteId(student) {
-  if (!student) return null;
-  if (student.institute_id) {
-    return typeof student.institute_id === "object" && student.institute_id._id
-      ? String(student.institute_id._id)
-      : String(student.institute_id);
+function extractIdString(val) {
+  if (!val) return null;
+  if (typeof val === "string") {
+    return /^[a-fA-F0-9]{24}$/.test(val.trim()) ? val.trim() : null;
   }
-  if (student.college_id) {
-    return typeof student.college_id === "object" && student.college_id._id
-      ? String(student.college_id._id)
-      : String(student.college_id);
+  if (typeof val === "object") {
+    if (val._id && val._id !== val) {
+      return extractIdString(val._id);
+    }
+    if (typeof val.toHexString === "function") {
+      return val.toHexString();
+    }
+    const str = String(val);
+    return /^[a-fA-F0-9]{24}$/.test(str) ? str : null;
   }
   return null;
 }
 
+export function resolveCanonicalStudentInstituteId(student) {
+  if (!student) return null;
+  return extractIdString(student.institute_id) || extractIdString(student.college_id) || null;
+}
+
 export function resolveCanonicalTpoInstituteId(tpo) {
   if (!tpo) return null;
-  if (tpo.institute_id) return String(tpo.institute_id);
-  if (tpo.tpo_college_id) return String(tpo.tpo_college_id);
-  return null;
+  return extractIdString(tpo.institute_id) || extractIdString(tpo.tpo_college_id) || null;
 }
 
 export function doesJobMatchInstitute(job, instituteId) {
@@ -67,4 +73,55 @@ export function assertStudentInJobInstituteScope(job, student) {
     throw new NotFoundError("Opportunity not found");
   }
   return studentInstituteId;
+}
+
+export function resolveUserInstituteId(user, canonicalRole, scope = {}) {
+  if (!user) return null;
+  if (canonicalRole === "Super Admin") return null;
+  if (canonicalRole === "Student") return resolveCanonicalStudentInstituteId(user);
+  if (canonicalRole === "College Admin") {
+    return user._id ? String(user._id) : null;
+  }
+  if (canonicalRole === "TPO / Placement Officer") {
+    return resolveCanonicalTpoInstituteId(user);
+  }
+  if (canonicalRole === "University Admin") {
+    return null;
+  }
+  if (scope?.collegeId) return String(scope.collegeId);
+  if (user.institute_id) {
+    return typeof user.institute_id === "object" && user.institute_id._id
+      ? String(user.institute_id._id)
+      : String(user.institute_id);
+  }
+  if (user.college_id) {
+    return typeof user.college_id === "object" && user.college_id._id
+      ? String(user.college_id._id)
+      : String(user.college_id);
+  }
+  return null;
+}
+
+export function resolveUserUniversityId(user, canonicalRole, scope = {}) {
+  if (!user) return null;
+  if (canonicalRole === "University Admin") {
+    return user._id ? String(user._id) : null;
+  }
+  if (canonicalRole === "College Admin" && user.college_university_id) {
+    return typeof user.college_university_id === "object" && user.college_university_id._id
+      ? String(user.college_university_id._id)
+      : String(user.college_university_id);
+  }
+  if (canonicalRole === "Student" && user.university_id) {
+    return typeof user.university_id === "object" && user.university_id._id
+      ? String(user.university_id._id)
+      : String(user.university_id);
+  }
+  if (scope?.universityId) return String(scope.universityId);
+  if (user.university_id) {
+    return typeof user.university_id === "object" && user.university_id._id
+      ? String(user.university_id._id)
+      : String(user.university_id);
+  }
+  return null;
 }

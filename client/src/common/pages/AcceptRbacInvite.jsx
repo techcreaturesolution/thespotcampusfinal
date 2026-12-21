@@ -57,10 +57,10 @@ export default function AcceptRbacInvite() {
             </div>
             <button
               type="button"
-              onClick={() => navigate("/sign-in")}
+              onClick={() => navigate("/sign-in?redirect=%2Fdashboard%2Fprofile-setup")}
               className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
             >
-              Go to Sign In
+              Go to Sign In &amp; Setup Profile
             </button>
           </div>
         ) : (

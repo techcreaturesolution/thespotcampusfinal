@@ -130,10 +130,16 @@ describe("Step 8 Gap Completion & Route Consistency", () => {
       path.resolve(process.cwd(), "src/config/routes.js"),
       "utf8",
     );
-    assert.match(routesSrc, /\/api\/offers/);
-    assert.match(routesSrc, /\/api\/placement-policy/);
-    assert.match(routesSrc, /\/api\/placements/);
-    assert.match(routesSrc, /\/api\/offer-history/);
-    assert.match(routesSrc, /\/api\/student\/offers/);
+    const appSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app.js"),
+      "utf8",
+    );
+    assert.match(routesSrc, /["']\/offers["']/);
+    assert.match(routesSrc, /["']\/placement-policy["']/);
+    assert.match(routesSrc, /["']\/placements["']/);
+    assert.match(routesSrc, /["']\/offer-history["']/);
+    assert.match(routesSrc, /["']\/student\/offers["']/);
+    assert.match(appSrc, /app\.use\(["']\/api\/v1\/campus["']/);
+    assert.match(appSrc, /app\.use\(["']\/api["']/);
   });
 });

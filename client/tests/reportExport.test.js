@@ -27,7 +27,7 @@ describe("S9-08 Exportable Reports Frontend Helpers & Wiring", () => {
       "utf8",
     );
     const dashboardSrc = fs.readFileSync(
-      path.join(clientRoot, "src/tpo/pages/TpoDashboard.jsx"),
+      path.join(clientRoot, "src/tpo/pages/TpoAnalyticsPage.jsx"),
       "utf8",
     );
     assert.ok(barSrc.includes("/analytics/export"));

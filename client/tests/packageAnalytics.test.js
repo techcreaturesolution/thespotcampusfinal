@@ -28,7 +28,7 @@ describe("S9-04 Package Analytics Frontend Helpers & Wiring", () => {
       "utf8",
     );
     const dashboardSrc = fs.readFileSync(
-      path.join(clientRoot, "src/tpo/pages/TpoDashboard.jsx"),
+      path.join(clientRoot, "src/tpo/pages/TpoAnalyticsPage.jsx"),
       "utf8",
     );
     assert.ok(widgetSrc.includes("/analytics/package-analytics"));

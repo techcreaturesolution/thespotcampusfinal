@@ -40,7 +40,7 @@ describe("S9-03 Company-wise Recruitment Frontend Helpers & Wiring", () => {
       "utf8",
     );
     const dashboardSrc = fs.readFileSync(
-      path.join(clientRoot, "src/tpo/pages/TpoDashboard.jsx"),
+      path.join(clientRoot, "src/tpo/pages/TpoAnalyticsPage.jsx"),
       "utf8",
     );
     assert.ok(widgetSrc.includes("/analytics/company-wise-recruitment"));

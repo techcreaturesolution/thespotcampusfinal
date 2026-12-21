@@ -26,7 +26,7 @@ describe("S9-01 Client Placement Percentage Helpers & Dashboard Wiring", () => {
     assert.match(widgetSrc, /Placed Students/);
 
     const tpoDashSrc = fs.readFileSync(
-      path.resolve(process.cwd(), "src/tpo/pages/TpoDashboard.jsx"),
+      path.resolve(process.cwd(), "src/tpo/pages/TpoAnalyticsPage.jsx"),
       "utf8",
     );
     assert.match(tpoDashSrc, /PlacementPercentageWidget/);

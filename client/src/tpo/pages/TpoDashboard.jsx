@@ -14,30 +14,13 @@ import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
 import Hero from "../../common/components/Hero";
 import DashboardCard from "../../common/components/DashboardCard";
-import PlacementPercentageWidget from "../components/PlacementPercentageWidget";
-import DepartmentReportsWidget from "../components/DepartmentReportsWidget";
-import CompanyRecruitmentWidget from "../components/CompanyRecruitmentWidget";
-import PackageAnalyticsWidget from "../components/PackageAnalyticsWidget";
-import UniqueStudentsPlacedWidget from "../components/UniqueStudentsPlacedWidget";
-import EligibleVsPlacedWidget from "../components/EligibleVsPlacedWidget";
-import PlacementTrendWidget from "../components/PlacementTrendWidget";
-import ExportReportsBar from "../components/ExportReportsBar";
 import TpoAnalyticsCommandCenter from "../components/TpoAnalyticsCommandCenter";
-import TestSeriesManager from "../components/TestSeriesManager";
-import ScheduledPracticeManager from "../components/ScheduledPracticeManager";
-import CompanyMockTemplateManager from "../components/CompanyMockTemplateManager";
-import MockCampaignManager from "../components/MockCampaignManager";
-import SectionPerformanceAnalytics from "../components/SectionPerformanceAnalytics";
-import AssignmentManager from "../components/AssignmentManager";
-import CodingProblemLibraryManager from "../components/CodingProblemLibraryManager";
-import TrainingProgramManager from "../../components/training/TrainingProgramManager";
-import TpoReadinessAnalyticsWidget from "../components/TpoReadinessAnalyticsWidget";
 
 const statConfig = [
   { key: "totalStudents", label: "Candidates", icon: FiUsers, iconBg: "bg-blue-100 text-blue-600", path: "/dashboard/tpo/manage-student" },
   { key: "totalJobs", label: "Vacancies", icon: FiBriefcase, iconBg: "bg-purple-100 text-purple-600", path: "/dashboard/tpo/manage-job" },
-  { key: "totalApplications", label: "Applications", icon: FiTrendingUp, iconBg: "bg-amber-100 text-amber-600", path: null },
-  { key: "totalCompanies", label: "Companies", icon: FiBriefcase, iconBg: "bg-indigo-100 text-indigo-600", path: null },
+  { key: "totalApplications", label: "Applications", icon: FiTrendingUp, iconBg: "bg-amber-100 text-amber-600", path: "/dashboard/tpo/applications" },
+  { key: "totalCompanies", label: "Companies", icon: FiBriefcase, iconBg: "bg-indigo-100 text-indigo-600", path: "/dashboard/tpo/companies" },
   { key: "totalInterviews", label: "Scheduled Interviews", icon: FiVideo, iconBg: "bg-emerald-100 text-emerald-600", path: null },
   { key: "totalDegrees", label: "Offered Degrees", icon: FiBookOpen, iconBg: "bg-pink-100 text-pink-650", path: null },
 ];
@@ -45,8 +28,12 @@ const statConfig = [
 const quickLinks = [
   { to: "/dashboard/tpo/manage-student", label: "Students", icon: FiUsers, color: "text-blue-500" },
   { to: "/dashboard/tpo/manage-job", label: "Openings", icon: FiBriefcase, color: "text-purple-500" },
-  { to: "/dashboard/tpo/profile", label: "Profile", icon: FiUser, color: "text-emerald-500" },
-  { to: "/dashboard", label: "Dashboard", icon: FiTrendingUp, color: "text-indigo-500" },
+  { to: "/dashboard/tpo/analytics", label: "Analytics & Reports", icon: FiTrendingUp, color: "text-indigo-500" },
+  { to: "/dashboard/tpo/practice-hub", label: "Practice & Series", icon: FiBookOpen, color: "text-emerald-500" },
+  { to: "/dashboard/tpo/mock-placements", label: "Mock Placements", icon: FiSettings, color: "text-amber-500" },
+  { to: "/dashboard/tpo/coding-library", label: "Coding Library", icon: FiVideo, color: "text-rose-500" },
+  { to: "/dashboard/training-manager", label: "Training Programs", icon: FiBookOpen, color: "text-teal-500" },
+  { to: "/dashboard/tpo/profile", label: "Profile", icon: FiUser, color: "text-slate-600" },
 ];
 
 const TpoDashboard = ({ user }) => {
@@ -108,38 +95,6 @@ const TpoDashboard = ({ user }) => {
       )}
 
       <TpoAnalyticsCommandCenter />
-
-      <PlacementPercentageWidget />
-
-      <DepartmentReportsWidget />
-
-      <CompanyRecruitmentWidget />
-
-      <PackageAnalyticsWidget />
-
-      <UniqueStudentsPlacedWidget />
-
-      <EligibleVsPlacedWidget />
-
-      <PlacementTrendWidget />
-
-      <ExportReportsBar />
-
-      <TestSeriesManager />
-
-      <ScheduledPracticeManager />
-
-      <CompanyMockTemplateManager />
-
-      <MockCampaignManager />
-
-      <SectionPerformanceAnalytics />
-
-      <AssignmentManager />
-
-      <CodingProblemLibraryManager userRole="TPO" />
-      <TrainingProgramManager userRole="TPO" />
-      <TpoReadinessAnalyticsWidget />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Quick Shortcuts */}

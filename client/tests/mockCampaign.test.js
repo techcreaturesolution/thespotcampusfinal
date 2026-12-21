@@ -14,7 +14,7 @@ describe("S10-05 Mock Placement Campaigns Frontend Wiring", () => {
       "utf8",
     );
     const tpoDash = fs.readFileSync(
-      path.join(clientRoot, "src/tpo/pages/TpoDashboard.jsx"),
+      path.join(clientRoot, "src/tpo/pages/TpoMockPlacementPage.jsx"),
       "utf8",
     );
     const collegeDash = fs.readFileSync(

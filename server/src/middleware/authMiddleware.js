@@ -1,26 +1,44 @@
-import { UnauthenticatedError, UnauthorizedError } from "../errors/customErrors.js";
+import mongoose from "mongoose";
+import { BadRequestError, UnauthenticatedError, UnauthorizedError } from "../errors/customErrors.js";
 import { verifyJWT } from "../utils/tokenUtils.js";
 import { getActiveStudentSubscription } from "../services/subscription.service.js";
 import { resolveCompanyRecruitmentActor } from "../utils/recruiterUtils.js";
 import { isRoleAllowed, normalizeRole } from "../rbac/roleRegistry.js";
+import tbl_college from "../modules/college/college.model.js";
 import {
   enforceResourceScope,
   hasAllPermissions,
 } from "../rbac/rbac.service.js";
 
+const INSTITUTION_BOUND_ROLES = new Set([
+  "Student",
+  "College Admin",
+  "TPO / Placement Officer",
+  "Department Placement Coordinator",
+  "Academic & Training Coordinator",
+  "Evaluator & Mentor",
+]);
+
 // Legacy authentication middleware (kept for compatibility)
-export const authenticateUser = (req, res, next) => {
-  let token = null;
-  if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-    token = req.headers.authorization.split(" ")[1];
-  }
-  if (!token) {
-    token = req.cookies?.token;
-  }
-
-  if (!token) throw new UnauthenticatedError("authentication invalid");
-
+export const authenticateUser = async (req, res, next) => {
   try {
+    let token = null;
+    if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+      token = req.headers.authorization.split(" ")[1];
+    }
+    if (!token) {
+      token = req.cookies?.token;
+    }
+
+    if (!token) throw new UnauthenticatedError("authentication invalid");
+
+    let decoded;
+    try {
+      decoded = verifyJWT(token);
+    } catch (error) {
+      throw new UnauthenticatedError("authentication invalid");
+    }
+
     const {
       userId,
       role,
@@ -28,24 +46,84 @@ export const authenticateUser = (req, res, next) => {
       permissions,
       scope,
       companyId,
-    } = verifyJWT(token);
+      instituteId,
+      universityId,
+    } = decoded;
     const resolvedCanonical = normalizeRole(canonicalRole || role);
+    const resolvedScope = scope && typeof scope === "object" ? scope : {};
+    let effectiveInstituteId =
+      instituteId ||
+      (resolvedScope.collegeId ? String(resolvedScope.collegeId) : null) ||
+      (resolvedCanonical === "College Admin" && userId ? String(userId) : null);
+    const effectiveUniversityId =
+      universityId ||
+      (resolvedScope.universityId ? String(resolvedScope.universityId) : null) ||
+      (resolvedCanonical === "University Admin" && userId ? String(userId) : null);
+
+    const rawHeaderInst = req.headers["x-institution-id"];
+    if (rawHeaderInst !== undefined && String(rawHeaderInst).trim() !== "") {
+      const headerInstId = String(rawHeaderInst).trim();
+      if (!mongoose.Types.ObjectId.isValid(headerInstId)) {
+        throw new BadRequestError("Invalid X-Institution-ID header");
+      }
+
+      if (resolvedCanonical === "Super Admin") {
+        effectiveInstituteId = headerInstId;
+      } else if (resolvedCanonical === "University Admin") {
+        const canQueryCollege =
+          mongoose.connection.readyState === 1 ||
+          tbl_college.exists !== mongoose.Model.exists;
+        if (canQueryCollege) {
+          const owned = await tbl_college.exists({
+            _id: headerInstId,
+            college_university_id: userId,
+          });
+          if (!owned) {
+            throw new UnauthorizedError("Cross-institution access denied via X-Institution-ID");
+          }
+        }
+        effectiveInstituteId = headerInstId;
+      } else if (INSTITUTION_BOUND_ROLES.has(resolvedCanonical)) {
+        if (!effectiveInstituteId || String(effectiveInstituteId) !== headerInstId) {
+          throw new UnauthorizedError("Cross-institution access denied via X-Institution-ID");
+        }
+      } else if (effectiveInstituteId && String(effectiveInstituteId) !== headerInstId) {
+        throw new UnauthorizedError("Cross-institution access denied via X-Institution-ID");
+      }
+    }
+
     const requestedHeaderCompany = req.headers["x-company-id"];
     req.user = {
       userId,
       role,
       canonicalRole: resolvedCanonical || role,
       permissions: Array.isArray(permissions) ? permissions : [],
-      scope: scope && typeof scope === "object" ? scope : {},
+      scope: resolvedScope,
+      instituteId: effectiveInstituteId || null,
+      universityId: effectiveUniversityId || null,
       companyId:
         resolvedCanonical === "Recruiter / Company HR" && requestedHeaderCompany
           ? String(requestedHeaderCompany)
           : companyId || null,
     };
-    next();
-  } catch (error) {
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const requireTenantContext = (req, _res, next) => {
+  if (!req.user) {
     throw new UnauthenticatedError("authentication invalid");
   }
+  const canonical = normalizeRole(req.user.canonicalRole || req.user.role);
+  if (canonical === "Super Admin") {
+    return next();
+  }
+  if (!req.user.instituteId && !req.user.universityId) {
+    throw new UnauthorizedError("Tenant institution context is required");
+  }
+  return next();
 };
 
 export const authorizePermissions = (...roles) => {

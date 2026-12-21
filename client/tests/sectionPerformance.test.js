@@ -14,7 +14,7 @@ describe("S10-06 Section-wise Performance Frontend Wiring", () => {
       "utf8",
     );
     const tpoDash = fs.readFileSync(
-      path.join(clientRoot, "src/tpo/pages/TpoDashboard.jsx"),
+      path.join(clientRoot, "src/tpo/pages/TpoPracticeHubPage.jsx"),
       "utf8",
     );
     const collegeDash = fs.readFileSync(

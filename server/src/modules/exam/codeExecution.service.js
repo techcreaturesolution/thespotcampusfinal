@@ -1,3 +1,7 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import {
   CODING_EVALUATION_STATUS,
   CODING_LANGUAGES,
@@ -9,6 +13,51 @@ export const SUPPORTED_CODING_LANGUAGES = new Set(Object.values(CODING_LANGUAGES
 export const MAX_SOURCE_CODE_BYTES = 65536; // 64 KB
 export const MAX_STDIN_BYTES = 262144; // 256 KB
 export const MAX_OUTPUT_CHARS = 10000;
+
+export const JUDGE0_LANGUAGE_IDS = Object.freeze({
+  python: 71,
+  javascript: 63,
+  cpp: 54,
+  java: 62,
+  c: 50,
+});
+
+export const PISTON_LANGUAGE_MAP = Object.freeze({
+  python: { language: "python", version: "*", filename: "main.py" },
+  javascript: { language: "javascript", version: "*", filename: "index.js" },
+  cpp: { language: "c++", version: "*", filename: "main.cpp" },
+  java: { language: "java", version: "*", filename: "Main.java" },
+  c: { language: "c", version: "*", filename: "main.c" },
+});
+
+export function resolveExecutionProviderConfig() {
+  const explicit = String(process.env.CODE_EXECUTION_PROVIDER || "").trim().toLowerCase();
+  if (explicit === "local_sandbox") {
+    return { provider: "local_sandbox", url: "local://sandbox" };
+  }
+  if (explicit === "piston" && process.env.PISTON_API_URL) {
+    return { provider: "piston", url: process.env.PISTON_API_URL };
+  }
+  if (explicit === "judge0" && process.env.JUDGE0_API_URL) {
+    return {
+      provider: process.env.JUDGE0_RAPIDAPI_KEY ? "judge0-rapidapi" : "judge0",
+      url: process.env.JUDGE0_API_URL,
+    };
+  }
+  if (process.env.CODE_EXECUTION_RUNNER_URL) {
+    return { provider: "isolated-http-runner", url: process.env.CODE_EXECUTION_RUNNER_URL };
+  }
+  if (process.env.JUDGE0_API_URL) {
+    return {
+      provider: process.env.JUDGE0_RAPIDAPI_KEY ? "judge0-rapidapi" : "judge0",
+      url: process.env.JUDGE0_API_URL,
+    };
+  }
+  if (process.env.PISTON_API_URL) {
+    return { provider: "piston", url: process.env.PISTON_API_URL };
+  }
+  return { provider: "unconfigured", url: "" };
+}
 
 let customSandboxRunner = null;
 
@@ -95,6 +144,55 @@ export function normalizeProviderResponse(raw = {}) {
   };
 }
 
+export function normalizePistonResponse(raw = {}) {
+  if (!raw || typeof raw !== "object") {
+    throw new BadRequestError("Invalid response from Piston execution provider");
+  }
+  const compile = raw.compile || null;
+  const run = raw.run || {};
+
+  if (compile && compile.code !== 0) {
+    return {
+      provider_ref: "",
+      verdict: CODING_VERDICTS.COMPILATION_ERROR,
+      stdout: "",
+      compile_error: String(compile.stderr || compile.output || "Compilation failed").slice(0, 1000),
+      runtime_error: "",
+      timed_out: false,
+      memory_exceeded: false,
+      runtime_ms: 0,
+      memory_kb: 0,
+      retry_count: Number(raw.retry_count || 0),
+    };
+  }
+
+  const timedOut =
+    run.signal === "SIGKILL" ||
+    /timed?\s*out/i.test(String(run.message || ""));
+  let verdict = null;
+  if (timedOut) {
+    verdict = CODING_VERDICTS.TIME_LIMIT_EXCEEDED;
+  } else if (typeof run.code === "number" && run.code !== 0) {
+    verdict = CODING_VERDICTS.RUNTIME_ERROR;
+  }
+
+  return {
+    provider_ref: "",
+    verdict,
+    stdout: String(run.stdout || "").slice(0, MAX_OUTPUT_CHARS),
+    compile_error: "",
+    runtime_error:
+      verdict === CODING_VERDICTS.RUNTIME_ERROR
+        ? String(run.stderr || run.output || "Runtime error").slice(0, 1000)
+        : "",
+    timed_out: timedOut,
+    memory_exceeded: false,
+    runtime_ms: 0,
+    memory_kb: 0,
+    retry_count: Number(raw.retry_count || 0),
+  };
+}
+
 export async function checkExecutionProviderHealth() {
   if (customSandboxRunner) {
     return {
@@ -104,8 +202,8 @@ export async function checkExecutionProviderHealth() {
       checked_at: new Date().toISOString(),
     };
   }
-  const runnerUrl = process.env.CODE_EXECUTION_RUNNER_URL || process.env.JUDGE0_API_URL;
-  if (!runnerUrl) {
+  const resolved = resolveExecutionProviderConfig();
+  if (!resolved.url) {
     return {
       healthy: false,
       provider: "unconfigured",
@@ -115,7 +213,7 @@ export async function checkExecutionProviderHealth() {
   }
   return {
     healthy: true,
-    provider: process.env.JUDGE0_API_URL ? "judge0" : "isolated-http-runner",
+    provider: resolved.provider,
     checked_at: new Date().toISOString(),
   };
 }
@@ -149,6 +247,94 @@ export async function pollProviderExecution({
   throw new BadRequestError("Code execution provider polling timed out");
 }
 
+async function invokeLocalSandbox({ language, source_code, stdin, time_limit_ms }) {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "tsc-sandbox-"));
+  const timeoutMs = Math.min(Math.max(Number(time_limit_ms) || 2000, 100), 15000);
+  try {
+    let cmd = "";
+    let args = [];
+    if (language === "python") {
+      const file = path.join(tempDir, "main.py");
+      await fs.writeFile(file, source_code, "utf8");
+      cmd = process.env.PYTHON_BIN || "python";
+      args = [file];
+    } else if (language === "javascript") {
+      const file = path.join(tempDir, "index.js");
+      await fs.writeFile(file, source_code, "utf8");
+      cmd = process.execPath;
+      args = [file];
+    } else {
+      throw new BadRequestError(
+        `Local dev sandbox supports python and javascript; configure JUDGE0_API_URL for ${language}`,
+      );
+    }
+
+    const started = Date.now();
+    return await new Promise((resolve) => {
+      const child = spawn(cmd, args, {
+        cwd: tempDir,
+        env: {}, // Zero secrets/env vars exposed to student code
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      let timedOut = false;
+
+      const timer = setTimeout(() => {
+        timedOut = true;
+        child.kill("SIGKILL");
+      }, timeoutMs);
+
+      child.stdout.on("data", (chunk) => {
+        if (stdout.length < MAX_OUTPUT_CHARS) stdout += chunk.toString("utf8");
+      });
+      child.stderr.on("data", (chunk) => {
+        if (stderr.length < 2000) stderr += chunk.toString("utf8");
+      });
+      child.on("error", (err) => {
+        clearTimeout(timer);
+        resolve({
+          provider_ref: "local-sandbox",
+          verdict: CODING_VERDICTS.RUNTIME_ERROR,
+          stdout: "",
+          compile_error: "",
+          runtime_error: String(err.message || "Sandbox spawn failed").slice(0, 1000),
+          timed_out: false,
+          memory_exceeded: false,
+          runtime_ms: Date.now() - started,
+          memory_kb: 0,
+          retry_count: 0,
+        });
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        const runtimeMs = Date.now() - started;
+        let verdict = null;
+        if (timedOut) verdict = CODING_VERDICTS.TIME_LIMIT_EXCEEDED;
+        else if (code !== 0) verdict = CODING_VERDICTS.RUNTIME_ERROR;
+
+        resolve({
+          provider_ref: "local-sandbox",
+          verdict,
+          stdout: stdout.slice(0, MAX_OUTPUT_CHARS),
+          compile_error: "",
+          runtime_error: verdict === CODING_VERDICTS.RUNTIME_ERROR ? stderr.slice(0, 1000) : "",
+          timed_out: timedOut,
+          memory_exceeded: false,
+          runtime_ms: runtimeMs,
+          memory_kb: 0,
+          retry_count: 0,
+        });
+      });
+
+      if (stdin) child.stdin.write(String(stdin));
+      child.stdin.end();
+    });
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 async function invokeIsolatedRunner({
   language,
   provider_language_id,
@@ -173,18 +359,60 @@ async function invokeIsolatedRunner({
     return normalizeProviderResponse(raw);
   }
 
-  const runnerUrl = process.env.CODE_EXECUTION_RUNNER_URL || process.env.JUDGE0_API_URL;
-  if (!runnerUrl) {
+  const resolved = resolveExecutionProviderConfig();
+  if (!resolved.url) {
     throw new BadRequestError(
-      "Isolated code execution sandbox is not configured (CODE_EXECUTION_RUNNER_URL missing)",
+      "Isolated code execution sandbox is not configured (CODE_EXECUTION_PROVIDER / JUDGE0_API_URL missing)",
     );
   }
 
+  if (resolved.provider === "local_sandbox") {
+    return invokeLocalSandbox({
+      language,
+      source_code,
+      stdin: sandboxPayload.stdin,
+      time_limit_ms: sandboxPayload.time_limit_ms,
+    });
+  }
+
+  const runnerUrl = resolved.url;
   const headers = { "Content-Type": "application/json" };
-  if (process.env.CODE_EXECUTION_API_KEY) {
+  let requestBody = sandboxPayload;
+
+  if (resolved.provider === "piston") {
+    const pistonLang = PISTON_LANGUAGE_MAP[language] || {
+      language,
+      version: "*",
+      filename: "main.txt",
+    };
+    requestBody = {
+      language: pistonLang.language,
+      version: pistonLang.version,
+      files: [{ name: pistonLang.filename, content: source_code }],
+      stdin: sandboxPayload.stdin,
+      compile_timeout: Math.min(sandboxPayload.time_limit_ms + 5000, 15000),
+      run_timeout: sandboxPayload.time_limit_ms,
+    };
+  } else if (resolved.provider === "judge0" || resolved.provider === "judge0-rapidapi") {
+    if (process.env.JUDGE0_RAPIDAPI_KEY) {
+      headers["X-RapidAPI-Key"] = process.env.JUDGE0_RAPIDAPI_KEY;
+      headers["X-RapidAPI-Host"] =
+        process.env.JUDGE0_RAPIDAPI_HOST || "judge0-ce.p.rapidapi.com";
+    } else if (process.env.JUDGE0_API_KEY) {
+      headers["X-Auth-Token"] = process.env.JUDGE0_API_KEY;
+    }
+    const judge0LangId =
+      JUDGE0_LANGUAGE_IDS[language] ||
+      (Number.isInteger(Number(provider_language_id)) ? Number(provider_language_id) : undefined);
+    requestBody = {
+      source_code,
+      ...(judge0LangId ? { language_id: judge0LangId } : {}),
+      stdin: sandboxPayload.stdin,
+      cpu_time_limit: Math.max(1, Math.ceil(sandboxPayload.time_limit_ms / 1000)),
+      memory_limit: sandboxPayload.memory_limit_kb,
+    };
+  } else if (process.env.CODE_EXECUTION_API_KEY) {
     headers["x-api-key"] = process.env.CODE_EXECUTION_API_KEY;
-  } else if (process.env.JUDGE0_API_KEY) {
-    headers["X-Auth-Token"] = process.env.JUDGE0_API_KEY;
   }
 
   const maxAttempts = 3;
@@ -196,7 +424,7 @@ async function invokeIsolatedRunner({
       const response = await fetch(runnerUrl, {
         method: "POST",
         headers,
-        body: JSON.stringify(sandboxPayload),
+        body: JSON.stringify(requestBody),
         signal: controller.signal,
       });
       if (response.status >= 500) {
@@ -207,6 +435,11 @@ async function invokeIsolatedRunner({
         throw new BadRequestError(`Sandbox execution failed with status ${response.status}`);
       }
       const json = await response.json();
+      if (resolved.provider === "piston") {
+        const normalizedPiston = normalizePistonResponse(json);
+        normalizedPiston.retry_count = attempt;
+        return normalizedPiston;
+      }
       if (json?.token && (json?.status?.id === 1 || json?.status?.id === 2)) {
         const polled = await pollProviderExecution({
           runnerUrl,

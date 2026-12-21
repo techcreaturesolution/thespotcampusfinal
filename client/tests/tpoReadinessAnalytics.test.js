@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const widgetPath = path.resolve("src/tpo/components/TpoReadinessAnalyticsWidget.jsx");
-const tpoDashPath = path.resolve("src/tpo/pages/TpoDashboard.jsx");
+const tpoDashPath = path.resolve("src/tpo/pages/TpoAnalyticsPage.jsx");
 
 describe("S13-13 TPO Readiness Analytics UI Wiring", () => {
   it("wires TpoReadinessAnalyticsWidget endpoints for analytics, drill-down, and CSV export", () => {

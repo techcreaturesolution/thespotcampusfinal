@@ -1,6 +1,7 @@
 import { StatusCodes } from "http-status-codes";
 import crypto from "crypto";
 import { logger, redactString, sanitizeValue } from "../utils/logger.js";
+import { isSrsEnvelopeRequest } from "../utils/apiResponse.js";
 
 const GENERIC_SERVER_ERROR_MSG = "Something went wrong, try again later";
 
@@ -84,6 +85,21 @@ const errorHandlerMiddleware = (err, req, res, _next) => {
         ? sanitizeValue(err.details)
         : undefined
       : undefined;
+
+  if (isSrsEnvelopeRequest(req)) {
+    const errorsList = Array.isArray(clientDetails)
+      ? clientDetails
+      : clientDetails
+        ? [clientDetails]
+        : [];
+    return res.status(statusCode).json({
+      success: false,
+      message: clientMessage,
+      error_code: errorCode,
+      errors: errorsList,
+      requestId,
+    });
+  }
 
   res.status(statusCode).json({
     msg: clientMessage,

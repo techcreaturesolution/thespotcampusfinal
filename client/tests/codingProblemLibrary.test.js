@@ -67,7 +67,7 @@ describe("S11-01 Coding Problem Library Client Helpers & Wiring", () => {
     assert.ok(appSrc.includes("student/preparation/coding-library"));
 
     for (const file of [
-      "src/tpo/pages/TpoDashboard.jsx",
+      "src/tpo/pages/TpoCodingLibraryPage.jsx",
       "src/college/pages/CollegeDashboard.jsx",
       "src/admin/pages/AdminDashboard.jsx",
       "src/tpo/pages/EvaluatorDashboard.jsx",

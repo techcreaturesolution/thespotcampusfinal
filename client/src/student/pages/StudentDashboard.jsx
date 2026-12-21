@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useOutletContext, Link } from "react-router-dom";
-import { FiBriefcase, FiFileText, FiVideo, FiUser, FiAward, FiInfo, FiCheck, FiPlay, FiAlertCircle, FiCpu } from "react-icons/fi";
+import { FiBriefcase, FiFileText, FiVideo, FiUser, FiAward, FiInfo, FiCheck, FiPlay, FiAlertCircle, FiCpu, FiCalendar, FiClock, FiCompass, FiTrendingUp } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import DashboardCard from "../../common/components/DashboardCard";
 import ProfileCompletenessCard from "../../common/components/ProfileCompletenessCard";
@@ -11,17 +11,26 @@ const StudentDashboard = ({ user: propUser }) => {
 
   const [applications, setApplications] = useState([]);
   const [stats, setStats] = useState(null);
+  const [srsDashboard, setSrsDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const [appRes, statsRes] = await Promise.all([
+        const [appRes, statsRes, dashRes] = await Promise.allSettled([
           customFetch.get("/application/student"),
           customFetch.get("/stats"),
+          customFetch.get("/student/me/dashboard"),
         ]);
-        setApplications(appRes.data.applications || []);
-        setStats(statsRes.data.stats);
+        if (appRes.status === "fulfilled") {
+          setApplications(appRes.value.data?.applications || []);
+        }
+        if (statsRes.status === "fulfilled") {
+          setStats(statsRes.value.data?.stats || null);
+        }
+        if (dashRes.status === "fulfilled") {
+          setSrsDashboard(dashRes.value.data?.dashboard || null);
+        }
       } catch (error) {
         console.error("Failed to fetch student stats data", error);
       } finally {
@@ -114,6 +123,100 @@ const StudentDashboard = ({ user: propUser }) => {
 
       {/* Unified S1-10 Profile Completeness Overview */}
       <ProfileCompletenessCard compact refreshKey={user?.updatedAt || 0} />
+
+      {/* SRS SCR-STU-01: Readiness, Offers & Career Preferences KPI Row */}
+      {srsDashboard && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Link
+            to="/dashboard/student/readiness"
+            className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:border-indigo-300 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Career Readiness
+              </span>
+              <FiTrendingUp className="text-indigo-600" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-black text-slate-900">
+                {srsDashboard.readiness?.overall_score !== null &&
+                srsDashboard.readiness?.overall_score !== undefined
+                  ? `${Math.round(srsDashboard.readiness.overall_score)}%`
+                  : "—"}
+              </span>
+              <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
+                {srsDashboard.readiness?.readiness_level || "Not Calculated"}
+              </span>
+            </div>
+          </Link>
+
+          <Link
+            to="/dashboard/student/offers"
+            className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Offers Received
+              </span>
+              <FiAward className="text-emerald-600" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-black text-slate-900">
+                {srsDashboard.offers?.total ?? 0}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500">
+                {srsDashboard.offers?.pending ?? 0} pending •{" "}
+                {srsDashboard.offers?.accepted ?? 0} accepted
+              </span>
+            </div>
+          </Link>
+
+          <Link
+            to="/dashboard/student/placement-drives"
+            className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Drive Registrations
+              </span>
+              <FiCalendar className="text-blue-600" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-black text-slate-900">
+                {srsDashboard.drive_registrations?.length ?? 0}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500">
+                Active campus drives
+              </span>
+            </div>
+          </Link>
+
+          <Link
+            to="/dashboard/student/academic-profile?tab=preferences"
+            className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:border-amber-300 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Career Preferences
+              </span>
+              <FiCompass className="text-amber-600" />
+            </div>
+            <div className="mt-2">
+              <span
+                className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-bold ${
+                  srsDashboard.preferences_configured
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-700"
+                }`}
+              >
+                {srsDashboard.preferences_configured
+                  ? "Preferences Configured"
+                  : "Set Preferred Roles & Locations →"}
+              </span>
+            </div>
+          </Link>
+        </div>
+      )}
 
       {/* Student Stats Cards Grid */}
       {stats && (
@@ -288,6 +391,135 @@ const StudentDashboard = ({ user: propUser }) => {
           )}
         </div>
       </div>
+
+      {/* SRS SCR-STU-01: Upcoming Tests, Job Deadlines & AI Recommendations */}
+      {srsDashboard && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Upcoming Tests */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                  <FiClock className="text-indigo-600" /> Upcoming Tests
+                </h3>
+                <Link
+                  to="/dashboard/student/preparation/assignments"
+                  className="text-[10px] font-bold text-indigo-600 hover:underline"
+                >
+                  View All →
+                </Link>
+              </div>
+              {srsDashboard.upcoming_tests?.length > 0 ? (
+                <ul className="space-y-2.5">
+                  {srsDashboard.upcoming_tests.slice(0, 4).map((t) => (
+                    <li
+                      key={t.id}
+                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-800 truncate">{t.title}</p>
+                        <p className="text-[10px] text-slate-500">{t.type}</p>
+                      </div>
+                      <span className="text-[10px] font-semibold text-indigo-700 shrink-0">
+                        {t.deadline ? new Date(t.deadline).toLocaleDateString() : "Open"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-400 py-6 text-center">
+                  No upcoming assigned tests.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Job Deadlines */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                  <FiBriefcase className="text-amber-600" /> Closing Job Deadlines
+                </h3>
+                <Link
+                  to="/dashboard/student/opening-list"
+                  className="text-[10px] font-bold text-indigo-600 hover:underline"
+                >
+                  Browse Jobs →
+                </Link>
+              </div>
+              {srsDashboard.job_deadlines?.length > 0 ? (
+                <ul className="space-y-2.5">
+                  {srsDashboard.job_deadlines.slice(0, 4).map((j) => (
+                    <li
+                      key={j.id}
+                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-800 truncate">{j.title}</p>
+                        <p className="text-[10px] text-slate-500 truncate">{j.company_name}</p>
+                      </div>
+                      <span className="text-[10px] font-bold text-amber-700 shrink-0">
+                        {j.deadline ? new Date(j.deadline).toLocaleDateString() : "—"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-400 py-6 text-center">
+                  No upcoming job deadlines.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* AI Recommendations */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                  <FiCpu className="text-emerald-600" /> AI Recommendations
+                </h3>
+                <Link
+                  to="/dashboard/student/career-recommendations"
+                  className="text-[10px] font-bold text-indigo-600 hover:underline"
+                >
+                  Explore →
+                </Link>
+              </div>
+              {srsDashboard.recommendations?.length > 0 ? (
+                <ul className="space-y-2.5">
+                  {srsDashboard.recommendations.slice(0, 3).map((rec, idx) => (
+                    <li
+                      key={rec._id || idx}
+                      className="p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-slate-700"
+                    >
+                      <p className="font-bold text-slate-800 truncate">
+                        {rec.title || rec.skill || rec.role || "Career Tip"}
+                      </p>
+                      <p className="text-[10px] text-slate-500 line-clamp-2 mt-0.5">
+                        {rec.reason || rec.description || rec.summary || "Recommended based on your profile."}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="py-6 text-center space-y-2">
+                  <p className="text-xs text-slate-400">
+                    Complete your skills &amp; practice tests for personalized AI recommendations.
+                  </p>
+                  <Link
+                    to="/dashboard/student/career-assistant"
+                    className="inline-block text-[11px] font-bold text-indigo-600 hover:underline"
+                  >
+                    Open Career Assistant →
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

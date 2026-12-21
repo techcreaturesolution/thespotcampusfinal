@@ -71,3 +71,10 @@ server/.cache/
 
 # Archives
 *.zip
+
+# Internal SRS & Documentation
+analysis.md
+PROJECT_EXPLANATION.md
+Role_And_Permission.md
+TheSpot Campus - Blueprint New Scope.docx
+TheSpot_Campus_SRS_v1.0.pdf

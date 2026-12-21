@@ -20,6 +20,11 @@ export default defineConfig(({ mode }) => {
           target: targetUrl,
           ws: true,
           changeOrigin: true,
+          configure: (proxy) => {
+            proxy.on("error", (err) => {
+              if (err?.code === "ECONNRESET" || err?.code === "ECONNABORTED") return;
+            });
+          },
         },
       },
     },

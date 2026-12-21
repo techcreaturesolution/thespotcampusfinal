@@ -42,10 +42,12 @@ test("S2-03 web routing, sidebar, admin modal, and recruiter invite acceptance a
 
   assert.match(appSrc, /company\/recruiters/);
   assert.match(appSrc, /accept-recruiter-invite\/:token/);
-  assert.match(layoutSrc, /case "Recruiter":/);
+  assert.match(layoutSrc, /case "Recruiter(\s*\/\s*Company HR)?":/);
   assert.match(layoutSrc, /\/dashboard\/company\/recruiters/);
   assert.match(manageSrc, /CompanyRecruitersSection/);
-  assert.match(guardSrc, /"Recruiter"/);
+  const roleUtilsSrc = fs.readFileSync(path.join(ROOT, "src/common/utils/roleUtils.js"), "utf8");
+  assert.match(guardSrc, /ALL_VALID_ROLES|normalizeRole/);
+  assert.match(roleUtilsSrc, /"Recruiter"/);
   assert.match(secSrc, /\/companies\/\$\{companyId\}\/recruiters/);
   assert.match(secSrc, /\/companies\/\$\{companyId\}\/recruiters\/primary/);
   assert.match(secSrc, /Confirm Primary Recruiter/);

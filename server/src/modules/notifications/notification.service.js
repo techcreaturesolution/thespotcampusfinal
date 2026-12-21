@@ -371,6 +371,19 @@ export async function dispatchApplicationNotification({
   return { dispatched, deduplicated };
 }
 
+const NON_INSTITUTE_BOUND_NOTIFICATION_ROLES = new Set([
+  "Admin",
+  "Super Admin",
+  "Company",
+  "Recruiter",
+  "University",
+]);
+
+function requiresInstituteNotificationScope(actor) {
+  return !NON_INSTITUTE_BOUND_NOTIFICATION_ROLES.has(actor?.role) &&
+    !NON_INSTITUTE_BOUND_NOTIFICATION_ROLES.has(actor?.canonicalRole);
+}
+
 export async function getUnreadNotificationCount(actor) {
   if (!actor || !actor.userId || !actor.role) {
     throw new UnauthorizedError("Authentication required");
@@ -379,7 +392,7 @@ export async function getUnreadNotificationCount(actor) {
     throw new UnauthorizedError("Invalid authenticated user ID");
   }
   const instituteId = await resolveNotificationActorInstituteId(actor);
-  if (actor.role !== "Admin" && !instituteId) {
+  if (requiresInstituteNotificationScope(actor) && !instituteId) {
     throw new UnauthorizedError("Unable to resolve institute scope");
   }
   if (!canExecuteModelOp(Notification, "countDocuments")) {
@@ -422,7 +435,7 @@ export async function listUserNotifications(actor, query = {}) {
   }
 
   const instituteId = await resolveNotificationActorInstituteId(actor);
-  if (actor.role !== "Admin" && !instituteId) {
+  if (requiresInstituteNotificationScope(actor) && !instituteId) {
     throw new UnauthorizedError("Unable to resolve institute scope");
   }
 
@@ -480,8 +493,10 @@ export async function markNotificationRead(notificationId, actor) {
     _id: new mongoose.Types.ObjectId(notificationId),
     recipient_id: new mongoose.Types.ObjectId(actor.userId),
   };
-  if (actor.role !== "Admin") {
+  if (requiresInstituteNotificationScope(actor)) {
     if (!instituteId) throw new UnauthorizedError("Unable to resolve institute scope");
+    filter.institute_id = new mongoose.Types.ObjectId(instituteId);
+  } else if (instituteId) {
     filter.institute_id = new mongoose.Types.ObjectId(instituteId);
   }
 
@@ -508,8 +523,10 @@ export async function markAllNotificationsRead(actor) {
     recipient_id: new mongoose.Types.ObjectId(actor.userId),
     is_read: false,
   };
-  if (actor.role !== "Admin") {
+  if (requiresInstituteNotificationScope(actor)) {
     if (!instituteId) throw new UnauthorizedError("Unable to resolve institute scope");
+    filter.institute_id = new mongoose.Types.ObjectId(instituteId);
+  } else if (instituteId) {
     filter.institute_id = new mongoose.Types.ObjectId(instituteId);
   }
 
@@ -525,7 +542,7 @@ export async function getNotificationPreferences(actor) {
     throw new UnauthorizedError("Authentication required");
   }
   const instituteId = await resolveNotificationActorInstituteId(actor);
-  if (actor.role !== "Admin" && !instituteId) {
+  if (requiresInstituteNotificationScope(actor) && !instituteId) {
     throw new UnauthorizedError("Unable to resolve institute scope");
   }
 
@@ -557,7 +574,7 @@ export async function updateNotificationPreferences(payload = {}, actor) {
     throw new UnauthorizedError("Authentication required");
   }
   const instituteId = await resolveNotificationActorInstituteId(actor);
-  if (!instituteId) {
+  if (requiresInstituteNotificationScope(actor) && !instituteId) {
     throw new UnauthorizedError("Unable to resolve institute scope");
   }
 
@@ -587,11 +604,11 @@ export async function updateNotificationPreferences(payload = {}, actor) {
     setFields.reminders_enabled = Boolean(payload.reminders_enabled);
   }
 
+  const prefFilter = { user_id: new mongoose.Types.ObjectId(actor.userId) };
+  if (instituteId) prefFilter.institute_id = new mongoose.Types.ObjectId(instituteId);
+
   const updated = await NotificationPreference.findOneAndUpdate(
-    {
-      institute_id: new mongoose.Types.ObjectId(instituteId),
-      user_id: new mongoose.Types.ObjectId(actor.userId),
-    },
+    prefFilter,
     { $set: setFields },
     { upsert: true, new: true },
   ).lean();
@@ -676,4 +693,153 @@ export async function deleteNotificationTemplate(templateId, actor) {
   }
   await tbl_training_notification_template.findByIdAndDelete(templateId);
   return { deleted: true };
+}
+
+function interpolateTemplate(tpl = "", variables = {}) {
+  return String(tpl || "").replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_m, key) => {
+    const val = variables[key];
+    return val !== undefined && val !== null ? String(val) : "";
+  });
+}
+
+export async function sendCustomNotification(payload = {}, actor = {}, { io = null } = {}) {
+  if (!actor || !actor.userId) {
+    throw new UnauthorizedError("Authentication required");
+  }
+
+  const instituteId = await resolveNotificationActorInstituteId(actor);
+  if (actor.role !== "Admin" && !instituteId) {
+    throw new UnauthorizedError("Unable to resolve institute scope");
+  }
+
+  let title = String(payload.title || "").trim();
+  let message = String(payload.message || "").trim();
+  let category = String(payload.category || "GENERAL").trim().toUpperCase();
+  let deepLink = String(payload.deep_link || payload.action_url || "/dashboard/notifications").trim();
+  let priority = ["LOW", "NORMAL", "HIGH", "CRITICAL"].includes(payload.priority)
+    ? payload.priority
+    : "NORMAL";
+
+  if (payload.template_id) {
+    if (!mongoose.Types.ObjectId.isValid(payload.template_id)) {
+      throw new BadRequestError("Invalid template_id");
+    }
+    const tpl = await tbl_training_notification_template.findById(payload.template_id).lean();
+    if (!tpl) {
+      throw new NotFoundError("Notification template not found");
+    }
+    const vars = payload.variables && typeof payload.variables === "object" ? payload.variables : {};
+    title = title || interpolateTemplate(tpl.title_template, vars);
+    message = message || interpolateTemplate(tpl.message_template, vars);
+    category = tpl.category || category;
+    deepLink = payload.deep_link || tpl.action_url_template || deepLink;
+    priority = payload.priority || tpl.priority || priority;
+  }
+
+  if (!title || !message) {
+    throw new BadRequestError("title and message are required");
+  }
+
+  const allowedChannels = new Set(["IN_APP", "EMAIL", "PUSH"]);
+  const requestedChannels = Array.isArray(payload.channels) && payload.channels.length > 0
+    ? payload.channels.map((c) => String(c || "").trim().toUpperCase()).filter((c) => allowedChannels.has(c))
+    : ["IN_APP", "PUSH"];
+
+  const channels = requestedChannels.length > 0 ? requestedChannels : ["IN_APP", "PUSH"];
+
+  let recipients = [];
+  if (Array.isArray(payload.recipient_ids) && payload.recipient_ids.length > 0) {
+    const validIds = payload.recipient_ids.filter((id) => mongoose.Types.ObjectId.isValid(id));
+    recipients = validIds.map((id) => ({
+      userId: String(id),
+      role: payload.target_role || "Student",
+      email: "",
+    }));
+  } else if (canExecuteModelOp(tbl_student, "find")) {
+    const stuFilter = { is_deleted: { $ne: true } };
+    if (instituteId && mongoose.Types.ObjectId.isValid(instituteId)) {
+      const instObj = new mongoose.Types.ObjectId(instituteId);
+      stuFilter.$or = [{ institute_id: instObj }, { college_id: instObj }];
+    }
+    const students = await tbl_student
+      .find(stuFilter)
+      .select("_id student_email")
+      .limit(500)
+      .lean();
+    recipients = (students || []).map((s) => ({
+      userId: String(s._id),
+      role: "Student",
+      email: s.student_email || "",
+    }));
+  }
+
+  if (recipients.length === 0) {
+    return { sent: 0, push_dispatched: 0, email_dispatched: 0, channels };
+  }
+
+  let sent = 0;
+  let pushDispatched = 0;
+  let emailDispatched = 0;
+  const instObjId =
+    instituteId && mongoose.Types.ObjectId.isValid(instituteId)
+      ? new mongoose.Types.ObjectId(instituteId)
+      : null;
+
+  for (const r of recipients) {
+    const doc = await Notification.create({
+      institute_id: instObjId,
+      user_id: new mongoose.Types.ObjectId(r.userId),
+      recipient_role: r.role || "Student",
+      category,
+      priority,
+      title,
+      message,
+      deep_link: deepLink,
+      channels,
+      is_read: false,
+      delivery_status: "SENT",
+      sent_at: new Date(),
+    });
+    sent += 1;
+
+    if (channels.includes("PUSH")) {
+      if (io) {
+        io.to(`user-${r.userId}`).emit("notification:new", {
+          _id: doc._id,
+          title: doc.title,
+          message: doc.message,
+          category: doc.category,
+          priority: doc.priority,
+          deep_link: doc.deep_link,
+          createdAt: doc.createdAt,
+        });
+        pushDispatched += 1;
+      }
+      if (process.env.PUSH_WEBHOOK_URL) {
+        await deliverExternalChannel({
+          channel: "PUSH",
+          to: r.userId,
+          title,
+          message,
+        }).catch(() => {});
+      }
+    }
+
+    if (channels.includes("EMAIL") && r.email) {
+      await sendEmail({
+        to: r.email,
+        subject: title,
+        text: message,
+      }).then(() => {
+        emailDispatched += 1;
+      }).catch(() => {});
+    }
+  }
+
+  return {
+    sent,
+    push_dispatched: pushDispatched,
+    email_dispatched: emailDispatched,
+    channels,
+  };
 }

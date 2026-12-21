@@ -12,6 +12,18 @@ import cloudinary from "cloudinary";
 import { promises as fs } from "fs";
 import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
 import { extractUserPermissions, extractUserScope } from "../../rbac/rbac.service.js";
+import {
+  resolveUserInstituteId,
+  resolveUserUniversityId,
+} from "../../utils/instituteScope.js";
+
+export function computeNeedsProfileSetup(user, canonicalRole) {
+  if (!user || canonicalRole === CANONICAL_ROLES.SUPER_ADMIN) return false;
+  if (user.profile_setup_completed === true) return false;
+  if (user.provisioning_mode === "INVITATION") return true;
+  if (user.profile_setup_completed === false) return true;
+  return false;
+}
 
 export const getCurrentUser = async (req, res) => {
   try {
@@ -74,12 +86,16 @@ export const getCurrentUser = async (req, res) => {
               : activeMemberships[0]?.company_id
                 ? String(activeMemberships[0].company_id)
                 : null;
+          const scope = extractUserScope(user);
           return res.status(StatusCodes.OK).json({
             user,
             role,
             canonicalRole,
             permissions: extractUserPermissions(user, role),
-            scope: extractUserScope(user),
+            scope,
+            instituteId: resolveUserInstituteId(user, canonicalRole, scope),
+            universityId: resolveUserUniversityId(user, canonicalRole, scope),
+            needsProfileSetup: computeNeedsProfileSetup(user, canonicalRole),
             activeCompanyId,
             recruiterMemberships: activeMemberships,
           });
@@ -100,12 +116,16 @@ export const getCurrentUser = async (req, res) => {
     if (!user) {
       return res.status(StatusCodes.NOT_FOUND).json({ msg: "User not found" });
     }
+    const scope = extractUserScope(user);
     res.status(StatusCodes.OK).json({
       user,
       role,
       canonicalRole,
       permissions: extractUserPermissions(user, role),
-      scope: extractUserScope(user),
+      scope,
+      instituteId: resolveUserInstituteId(user, canonicalRole, scope),
+      universityId: resolveUserUniversityId(user, canonicalRole, scope),
+      needsProfileSetup: computeNeedsProfileSetup(user, canonicalRole),
     });
   } catch (error) {
     res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
@@ -256,4 +276,137 @@ export const updateUserProfile = async (req, res) => {
     }
     res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
+};
+
+function sanitizeStringList(value, maxItems = 15) {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => String(item || "").trim())
+      .filter(Boolean)
+      .slice(0, maxItems);
+  }
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, maxItems);
+  }
+  return undefined;
+}
+
+export const completeProfileSetup = async (req, res) => {
+  const { userId, role } = req.user;
+  const canonicalRole = normalizeRole(req.user.canonicalRole || role) || role;
+  const body = req.body || {};
+  const isSkip = Boolean(body.skip);
+
+  let updatedUser = null;
+
+  if (canonicalRole === CANONICAL_ROLES.STUDENT) {
+    const update = { profile_setup_completed: true };
+    if (!isSkip) {
+      if (typeof body.full_name === "string" && body.full_name.trim()) {
+        update.student_name = body.full_name.trim().slice(0, 140);
+      }
+      if (typeof body.phone === "string" && body.phone.trim()) {
+        update.student_contact = body.phone.trim().slice(0, 25);
+      }
+      if (typeof body.career_objective === "string") {
+        update.career_objective = body.career_objective.trim().slice(0, 1000);
+      }
+      const rolesList = sanitizeStringList(body.preferred_roles);
+      if (rolesList !== undefined) update.preferred_roles = rolesList;
+      const locList = sanitizeStringList(body.preferred_locations);
+      if (locList !== undefined) update.preferred_locations = locList;
+      if (body.expected_salary !== undefined && body.expected_salary !== null && body.expected_salary !== "") {
+        const sal = Number(body.expected_salary);
+        if (!Number.isFinite(sal) || sal < 0) {
+          throw new BadRequestError("expected_salary must be a non-negative number");
+        }
+        update.expected_salary = sal;
+      }
+      if (typeof body.linkedin_url === "string") {
+        update.linkedin_url = body.linkedin_url.trim().slice(0, 300);
+      }
+      if (typeof body.github_url === "string") {
+        update.github_url = body.github_url.trim().slice(0, 300);
+      }
+    }
+    updatedUser = await tbl_student
+      .findByIdAndUpdate(userId, { $set: update }, { new: true })
+      .populate("college_id university_id degree_id branch_id");
+  } else if (
+    canonicalRole === CANONICAL_ROLES.RECRUITER_COMPANY_HR &&
+    role === "Company"
+  ) {
+    const update = {};
+    if (!isSkip) {
+      if (typeof body.full_name === "string" && body.full_name.trim()) {
+        update.company_name = body.full_name.trim().slice(0, 140);
+      }
+      if (typeof body.phone === "string" && body.phone.trim()) {
+        update.company_contact = body.phone.trim().slice(0, 25);
+      }
+    }
+    updatedUser = Object.keys(update).length
+      ? await tbl_company.findByIdAndUpdate(userId, { $set: update }, { new: true })
+      : await tbl_company.findById(userId);
+  } else if (canonicalRole === CANONICAL_ROLES.TPO_PLACEMENT_OFFICER) {
+    const update = {};
+    if (!isSkip) {
+      if (typeof body.full_name === "string" && body.full_name.trim()) {
+        update.tpo_name = body.full_name.trim().slice(0, 140);
+      }
+      if (typeof body.phone === "string" && body.phone.trim()) {
+        update.tpo_contact = body.phone.trim().slice(0, 25);
+      }
+    }
+    updatedUser = Object.keys(update).length
+      ? await tbl_tpo.findByIdAndUpdate(userId, { $set: update }, { new: true })
+      : await tbl_tpo.findById(userId);
+  } else if (
+    [
+      CANONICAL_ROLES.RECRUITER_COMPANY_HR,
+      CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR,
+      CANONICAL_ROLES.ACADEMIC_TRAINING_COORDINATOR,
+      CANONICAL_ROLES.EVALUATOR_MENTOR,
+    ].includes(canonicalRole)
+  ) {
+    const update = { profile_setup_completed: true };
+    if (!isSkip) {
+      if (typeof body.full_name === "string" && body.full_name.trim()) {
+        update.full_name = body.full_name.trim().slice(0, 140);
+      }
+      if (typeof body.phone === "string") {
+        update.phone = body.phone.trim().slice(0, 25);
+      }
+      if (typeof body.designation === "string") {
+        update.designation = body.designation.trim().slice(0, 120);
+      }
+      if (typeof body.bio === "string") {
+        update.bio = body.bio.trim().slice(0, 1000);
+      }
+      if (typeof body.linkedin_url === "string") {
+        update.linkedin_url = body.linkedin_url.trim().slice(0, 300);
+      }
+    }
+    updatedUser = await tbl_user.findByIdAndUpdate(userId, { $set: update }, { new: true });
+  } else if (canonicalRole === CANONICAL_ROLES.COLLEGE_ADMIN) {
+    updatedUser = await tbl_college.findById(userId);
+  } else if (canonicalRole === CANONICAL_ROLES.UNIVERSITY_ADMIN) {
+    updatedUser = await tbl_university.findById(userId);
+  } else if (canonicalRole === CANONICAL_ROLES.SUPER_ADMIN) {
+    updatedUser = await tbl_admin.findById(userId);
+  }
+
+  if (!updatedUser) {
+    throw new NotFoundError("User not found");
+  }
+
+  res.status(StatusCodes.OK).json({
+    msg: isSkip ? "Profile setup skipped" : "Profile setup completed",
+    user: updatedUser,
+    needsProfileSetup: false,
+  });
 };

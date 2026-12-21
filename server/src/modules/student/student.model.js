@@ -148,6 +148,41 @@ const StudentSchema = new mongoose.Schema(
       type: String,
       default: "Student",
     },
+    career_objective: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+    preferred_roles: {
+      type: [String],
+      default: [],
+    },
+    preferred_locations: {
+      type: [String],
+      default: [],
+    },
+    expected_salary: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+    linkedin_url: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
+    },
+    github_url: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
+    },
+    profile_setup_completed: {
+      type: Boolean,
+      default: false,
+    },
     is_deleted: {
       type: Boolean,
       default: false,

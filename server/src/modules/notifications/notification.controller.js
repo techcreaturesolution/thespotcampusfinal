@@ -8,6 +8,7 @@ import {
   listUserNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  sendCustomNotification,
   updateNotificationPreferences,
   updateNotificationTemplate,
 } from "./notification.service.js";
@@ -60,4 +61,10 @@ export const updateNotificationTemplateHandler = async (req, res) => {
 export const deleteNotificationTemplateHandler = async (req, res) => {
   const result = await deleteNotificationTemplate(req.params.id, req.user);
   res.status(StatusCodes.OK).json({ msg: "Notification template deleted", ...result });
+};
+
+export const sendNotificationHandler = async (req, res) => {
+  const io = req.app?.get("io") || null;
+  const result = await sendCustomNotification(req.body || {}, req.user, { io });
+  res.status(StatusCodes.OK).json({ msg: "Notifications dispatched", ...result });
 };

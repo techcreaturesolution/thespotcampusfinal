@@ -6,6 +6,11 @@ import { hashPassword } from "../../utils/passwordUtils.js";
 import { isEmailExists } from "../../utils/emailCheck.js";
 import cloudinary from "cloudinary";
 import { promises as fs } from "fs";
+import {
+  getStudentCareerPreferences,
+  getStudentDashboardSummary,
+  updateStudentCareerPreferences,
+} from "./studentDashboard.service.js";
 
 const canAccessStudentRecord = async (reqUser, student) => {
   if (!reqUser) return false;
@@ -257,4 +262,22 @@ export const verifyStudent = async (req, res) => {
   } catch (error) {
     res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }
+};
+
+export const getMyCareerPreferences = async (req, res) => {
+  const preferences = await getStudentCareerPreferences(req.user.userId);
+  res.status(StatusCodes.OK).json({ preferences });
+};
+
+export const updateMyCareerPreferences = async (req, res) => {
+  const preferences = await updateStudentCareerPreferences(req.user.userId, req.body);
+  res.status(StatusCodes.OK).json({
+    msg: "Career preferences updated successfully",
+    preferences,
+  });
+};
+
+export const getMyDashboard = async (req, res) => {
+  const dashboard = await getStudentDashboardSummary(req.user);
+  res.status(StatusCodes.OK).json({ dashboard });
 };

@@ -21,6 +21,9 @@ import {
   updateStudent,
   deleteStudent,
   verifyStudent,
+  getMyCareerPreferences,
+  updateMyCareerPreferences,
+  getMyDashboard,
 } from "./student.controller.js";
 
 import {
@@ -45,6 +48,20 @@ router.get(
     const resumes = await listStudentSelectableResumes(req.user.userId);
     res.status(StatusCodes.OK).json({ resumes });
   },
+);
+
+// STU-FR-007: Student Career Preferences
+router
+  .route("/me/preferences")
+  .get(authenticateUser, authorizePermissions("Student"), getMyCareerPreferences)
+  .put(authenticateUser, authorizePermissions("Student"), updateMyCareerPreferences);
+
+// SCR-STU-01: Student Dashboard Summary
+router.get(
+  "/me/dashboard",
+  authenticateUser,
+  authorizePermissions("Student"),
+  getMyDashboard,
 );
 
 const requireCvSub = requireSubscriptionFeature("cv_builder_enabled", { exemptRoles: ["Admin"] });

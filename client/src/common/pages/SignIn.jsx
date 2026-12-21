@@ -17,7 +17,6 @@ const SignIn = () => {
     setIsSubmitting(true);
     try {
       await customFetch.post("/login", formData);
-      toast.success("Login successful!");
       const params = new URLSearchParams(location.search);
       const redirect = params.get("redirect");
       const safeTarget =

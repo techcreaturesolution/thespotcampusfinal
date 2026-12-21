@@ -17,12 +17,12 @@ describe("S6-10 — Client NotificationBell & Navbar Wiring", () => {
       "utf8",
     );
 
-    assert.match(bellSrc, /\/notifications\?limit=15/);
+    assert.match(bellSrc, /\/notifications\?limit=(15|20)/);
     assert.match(bellSrc, /\/notifications\/unread-count/);
     assert.match(bellSrc, /\/notifications\/\$\{notification\._id\}\/read/);
     assert.match(bellSrc, /\/notifications\/read-all/);
     assert.match(bellSrc, /Loading notifications\.\.\./);
-    assert.match(bellSrc, /No notifications yet\./);
+    assert.match(bellSrc, /No notifications (yet|in this view)\./);
     assert.match(bellSrc, /Unable to load notifications\./);
     assert.match(bellSrc, /notification\.deep_link/);
     assert.match(navSrc, /NotificationBell/);

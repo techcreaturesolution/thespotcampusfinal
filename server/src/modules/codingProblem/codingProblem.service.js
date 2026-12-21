@@ -305,9 +305,6 @@ async function resolveActorContext(actor = {}, bodyOrQuery = {}) {
 function assertManagerWriteAccess(problem, ctx) {
   if (!problem || problem.is_deleted) throw httpError(404, "Coding problem not found");
   if (ctx.isAdmin) return;
-  if (problem.scope === "GLOBAL") {
-    throw httpError(403, "Only Admin can modify global coding problems");
-  }
   if (
     problem.institute_id &&
     ctx.instituteId &&

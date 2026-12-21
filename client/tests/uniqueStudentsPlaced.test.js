@@ -14,7 +14,7 @@ describe("S9-05 Unique Students Placed Frontend Wiring", () => {
       "utf8",
     );
     const dashboardSrc = fs.readFileSync(
-      path.join(clientRoot, "src/tpo/pages/TpoDashboard.jsx"),
+      path.join(clientRoot, "src/tpo/pages/TpoAnalyticsPage.jsx"),
       "utf8",
     );
     assert.ok(widgetSrc.includes("/analytics/unique-students-placed"));
