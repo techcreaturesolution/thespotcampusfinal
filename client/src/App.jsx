@@ -167,6 +167,7 @@ const PlacementDrivesPage = lazy(() => import("./common/pages/PlacementDrives"))
 
 
 
+
 const router = createBrowserRouter([
   {
     path: "/",
@@ -271,12 +272,16 @@ const router = createBrowserRouter([
       // Student Pages
       { path: "student/job-finder", element: <RoleGuard allowedRoles={["Student"]}><StudentJobFinder /></RoleGuard> },
       { path: "student/opening-list", element: <RoleGuard allowedRoles={["Student"]}><StudentOpeningList /></RoleGuard> },
+      { path: "student/apply", element: <RoleGuard allowedRoles={["Student"]}><StudentOpeningList /></RoleGuard> },
+      { path: "student/alumni", element: <RoleGuard allowedRoles={["Student"]}><AlumniDirectoryPage /></RoleGuard> },
       { path: "student/placement-drives", element: <RoleGuard allowedRoles={["Student"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "student/apply-list", element: <RoleGuard allowedRoles={["Student"]}><StudentApplyList /></RoleGuard> },
       { path: "student/exam-paper/:id", element: <RoleGuard allowedRoles={["Student"]}><StudentExamPaper /></RoleGuard> },
       { path: "student/aptitude/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentAptitudeTest /></RoleGuard> },
       { path: "student/mcq/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentAptitudeTest /></RoleGuard> },
       { path: "student/coding/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentCodingTest /></RoleGuard> },
+      { path: "student/preparation/coding-library", element: <RoleGuard allowedRoles={["Student"]}><StudentCodingLibrary /></RoleGuard> },
+      { path: "student/preparation/coding-library/:problemId", element: <RoleGuard allowedRoles={["Student"]}><StudentCodingProblemDetail /></RoleGuard> },
       { path: "student/gd/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentGdRound /></RoleGuard> },
       { path: "student/technical-interview/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentTechnicalInterview /></RoleGuard> },
       { path: "student/hr-interview/:examId", element: <RoleGuard allowedRoles={["Student"]}><StudentTechnicalInterview /></RoleGuard> },

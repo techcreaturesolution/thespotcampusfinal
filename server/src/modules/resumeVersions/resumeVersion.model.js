@@ -173,7 +173,7 @@ const ResumeVersionSchema = new mongoose.Schema(
     },
     share_token: {
       type: String,
-      default: null,
+      default: undefined,
     },
     share_enabled: {
       type: Boolean,

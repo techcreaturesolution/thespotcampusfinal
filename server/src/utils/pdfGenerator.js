@@ -1,4 +1,5 @@
 import { join, dirname } from 'path';
+import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,8 +30,15 @@ export const generatePdfFromHtml = async (htmlContent) => {
       // Dynamic import to prevent ESM import hoisting from evaluating puppeteer before env variable is set
       puppeteer = (await import('puppeteer')).default;
 
+      const systemChromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+      const systemEdgePath = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+      const resolvedExecutablePath =
+        process.env.PUPPETEER_EXECUTABLE_PATH ||
+        (existsSync(systemChromePath) ? systemChromePath : existsSync(systemEdgePath) ? systemEdgePath : undefined);
+
       launchOptions = {
         headless: "new",
+        ...(resolvedExecutablePath ? { executablePath: resolvedExecutablePath } : {}),
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',

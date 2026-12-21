@@ -8,6 +8,8 @@ const AlumniDirectoryPage = () => {
   const [mentorOnly, setMentorOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showRegister, setShowRegister] = useState(false);
+  const [regForm, setRegForm] = useState({ full_name: "", department: "", branch: "", graduation_year: "2025", current_location: "" });
 
   const loadDirectory = async () => {
     setLoading(true);
@@ -56,6 +58,75 @@ const AlumniDirectoryPage = () => {
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-5 text-xs">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setShowRegister((v) => !v)}
+          className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700"
+        >
+          {showRegister ? "Close Registration" : "+ Register as Alumni"}
+        </button>
+      </div>
+
+      {showRegister && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await customFetch.post("/alumni/register", {
+                ...regForm,
+                graduation_year: regForm.graduation_year ? Number(regForm.graduation_year) : null,
+              });
+              toast.success("Alumni profile submitted for verification");
+              setShowRegister(false);
+              fetchDirectory();
+            } catch (err) {
+              toast.error(err?.response?.data?.msg || err?.response?.data?.message || "Failed to register alumni");
+            }
+          }}
+          className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
+        >
+          <input
+            type="text"
+            required
+            placeholder="Full Name *"
+            value={regForm.full_name}
+            onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
+            className="px-3 py-2 border border-slate-300 rounded-xl"
+          />
+          <input
+            type="text"
+            placeholder="Department (e.g. Engineering)"
+            value={regForm.department}
+            onChange={(e) => setRegForm({ ...regForm, department: e.target.value })}
+            className="px-3 py-2 border border-slate-300 rounded-xl"
+          />
+          <input
+            type="text"
+            placeholder="Branch (e.g. CSE)"
+            value={regForm.branch}
+            onChange={(e) => setRegForm({ ...regForm, branch: e.target.value })}
+            className="px-3 py-2 border border-slate-300 rounded-xl"
+          />
+          <input
+            type="number"
+            placeholder="Graduation Year (e.g. 2025)"
+            value={regForm.graduation_year}
+            onChange={(e) => setRegForm({ ...regForm, graduation_year: e.target.value })}
+            className="px-3 py-2 border border-slate-300 rounded-xl"
+          />
+          <input
+            type="text"
+            placeholder="Current Location"
+            value={regForm.current_location}
+            onChange={(e) => setRegForm({ ...regForm, current_location: e.target.value })}
+            className="px-3 py-2 border border-slate-300 rounded-xl"
+          />
+          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700">
+            Submit Alumni Profile
+          </button>
+        </form>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
