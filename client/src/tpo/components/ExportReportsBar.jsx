@@ -96,6 +96,8 @@ export default function ExportReportsBar({ sharedFilters = null }) {
           response?.headers?.["content-type"] ||
           (format === "xlsx"
             ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            : format === "pdf"
+            ? "application/pdf"
             : "text/csv;charset=utf-8"),
       });
       const url = window.URL.createObjectURL(blob);
@@ -122,7 +124,7 @@ export default function ExportReportsBar({ sharedFilters = null }) {
             Exportable Institutional Reports (S9-08)
           </h2>
           <p className="text-xs text-slate-500">
-            Download authoritative S9-01 to S9-10 analytics in CSV or Excel (.xlsx) with full filter preservation.
+            Download authoritative S9-01 to S9-10 analytics in CSV, Excel (.xlsx), or PDF (.pdf) with full filter preservation.
           </p>
         </div>
         <button

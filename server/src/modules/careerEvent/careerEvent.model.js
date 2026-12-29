@@ -12,6 +12,8 @@ export const CAREER_EVENT_CATEGORIES = Object.freeze([
   "MOCK_INTERVIEW_EVENT",
   "ALUMNI_INTERACTION",
   "NETWORKING_EVENT",
+  "HACKATHON",
+  "COMPETITION",
 ]);
 
 const CareerEventSchema = new mongoose.Schema(

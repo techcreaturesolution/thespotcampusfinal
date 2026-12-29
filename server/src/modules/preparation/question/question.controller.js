@@ -4,6 +4,7 @@ import Subject from "../subject/subject.model.js";
 import Company from "../../company/company.model.js";
 import XLSX from "xlsx";
 import fs from "fs";
+import { generateStructured } from "../../aiIntegration/aiGateway.service.js";
 
 export const QUESTION_LIFECYCLE_TRANSITIONS = Object.freeze({
   DRAFT: ["REVIEW", "ARCHIVED"],
@@ -538,4 +539,102 @@ export const bulkDeleteQuestions = async (req, res) => {
   }
   const result = await Question.deleteMany({ _id: { $in: ids } });
   res.status(StatusCodes.OK).json({ msg: `${result.deletedCount} questions deleted`, count: result.deletedCount });
+};
+
+// Admin / Coordinator: AI-assisted draft question generation (never auto-published per BR-017)
+export const aiGeneratePracticeQuestions = async (req, res) => {
+  const {
+    subject_id,
+    topic = "General",
+    difficulty = "medium",
+    question_type = "mcq_single",
+    question_count = 5,
+  } = req.body || {};
+
+  if (!subject_id) {
+    return res.status(StatusCodes.BAD_REQUEST).json({ success: false, msg: "subject_id is required" });
+  }
+  const count = Math.min(20, Math.max(1, Number(question_count) || 5));
+  const diff = ["easy", "medium", "hard"].includes(String(difficulty).toLowerCase())
+    ? String(difficulty).toLowerCase()
+    : "medium";
+  const subject = await Subject.findById(subject_id).select("name category").lean();
+  const subjectName = subject?.name || "Subject";
+
+  let generated = [];
+  let aiSource = "deterministic_fallback";
+  try {
+    const aiRes = await generateStructured({
+      actor: req.user,
+      featureKey: "AI_PRACTICE_QUESTION_GENERATOR",
+      message: `Generate ${count} ${diff} ${question_type} practice questions for ${subjectName} on topic ${topic}. Return JSON object with "questions" array containing question_text, options (4 strings), correct_option_index (0-3), explanation.`,
+      requiredKeys: ["questions"],
+    });
+    const parsed = Array.isArray(aiRes?.parsed?.questions)
+      ? aiRes.parsed.questions
+      : Array.isArray(aiRes?.data?.questions)
+      ? aiRes.data.questions
+      : null;
+    if (parsed && parsed.length > 0) {
+      generated = parsed.slice(0, count);
+      aiSource = "ai_gateway";
+    }
+  } catch {
+    // Fallback to structured draft templates when external AI provider is unconfigured
+  }
+
+  if (generated.length === 0) {
+    generated = Array.from({ length: count }, (_, idx) => ({
+      question_text: `[AI Draft ${idx + 1}] (${subjectName} - ${topic}): Practice question #${idx + 1} (${diff})`,
+      options: ["Option A", "Option B", "Option C", "Option D"],
+      correct_option_index: 0,
+      explanation: `Draft explanation for ${topic} (${diff}). Review and refine before publishing.`,
+    }));
+  }
+
+  const docs = generated.map((item) => {
+    const rawOptions = Array.isArray(item.options) && item.options.length >= 2
+      ? item.options
+      : ["Option A", "Option B", "Option C", "Option D"];
+    const correctIdx = Math.min(
+      Math.max(0, Number(item.correct_option_index) || 0),
+      rawOptions.length - 1,
+    );
+    const formattedOptions = rawOptions.map((opt, i) => ({
+      text: typeof opt === "string" ? opt : String(opt?.text || `Option ${i + 1}`),
+      is_correct: i === correctIdx,
+    }));
+
+    const payload = {
+      subject_id,
+      category: subject?.category || "",
+      question_type,
+      question_text: String(item.question_text || "").trim(),
+      options: formattedOptions,
+      correct_option_index: correctIdx,
+      explanation: String(item.explanation || ""),
+      difficulty: diff,
+      tags: ["ai-generated", String(topic).toLowerCase()],
+      lifecycle_status: "DRAFT",
+      is_active: false,
+      version: 1,
+    };
+    payload.version_history = [
+      buildQuestionSnapshot(payload, {
+        version: 1,
+        updatedBy: req.user?.userId || null,
+        changeNote: `AI generated draft (${aiSource})`,
+      }),
+    ];
+    return payload;
+  });
+
+  const inserted = await Question.insertMany(docs);
+  res.status(StatusCodes.CREATED).json({
+    success: true,
+    msg: `${inserted.length} AI draft questions generated for review`,
+    source: aiSource,
+    count: inserted.length,
+    questions: inserted,
+  });
 };

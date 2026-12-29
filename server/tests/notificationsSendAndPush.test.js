@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 const Notification = (await import("../src/modules/notifications/notification.model.js")).default;
 const { sendCustomNotification } = await import("../src/modules/notifications/notification.service.js");
 
-test("sendCustomNotification dispatches IN_APP and PUSH via Socket.IO and excludes SMS/WHATSAPP", async () => {
+test("sendCustomNotification dispatches IN_APP, PUSH via Socket.IO, and supports SMS/WHATSAPP", async () => {
   const recipientId = new mongoose.Types.ObjectId().toString();
   const instId = new mongoose.Types.ObjectId().toString();
   const emitted = [];
@@ -41,8 +41,11 @@ test("sendCustomNotification dispatches IN_APP and PUSH via Socket.IO and exclud
 
     assert.equal(result.sent, 1);
     assert.equal(result.push_dispatched, 1);
-    assert.deepEqual(result.channels, ["IN_APP", "PUSH"]);
-    assert.deepEqual(createdDoc.channels, ["IN_APP", "PUSH"]);
+    assert.deepEqual(result.channels, ["IN_APP", "PUSH", "SMS", "WHATSAPP"]);
+    assert.equal(String(createdDoc.recipient_id), recipientId);
+    assert.equal(createdDoc.event_type, "CUSTOM_ANNOUNCEMENT");
+    assert.equal(createdDoc.channel, "IN_APP");
+    assert.deepEqual(createdDoc.metadata?.channels, ["IN_APP", "PUSH", "SMS", "WHATSAPP"]);
     assert.equal(emitted.length, 1);
     assert.equal(emitted[0].room, `user-${recipientId}`);
     assert.equal(emitted[0].event, "notification:new");

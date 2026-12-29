@@ -37,6 +37,7 @@ import {
   getExpiringHandler,
   listCategoriesHandler,
   listVersionsHandler,
+  listVerificationQueueHandler,
   rejectDocumentHandler,
   requestCorrectionHandler,
   restoreDocumentHandler,
@@ -159,17 +160,19 @@ router.get(
 
 // S15-06 Centralized DMS endpoints
 const DMS_VERIFIERS = ["Admin", "TPO", "College", "Faculty"];
-router.route("/categories").get(listCategoriesHandler).post(authorizePermissions("Admin", "TPO", "College"), createCategoryHandler);
+const DMS_SELF_OR_VERIFIER = ["Student", ...DMS_VERIFIERS];
+router.route("/categories").get(authorizePermissions(...DMS_SELF_OR_VERIFIER), listCategoriesHandler).post(authorizePermissions("Admin", "TPO", "College"), createCategoryHandler);
+router.get("/queue", authorizePermissions(...DMS_VERIFIERS), listVerificationQueueHandler);
 router.get("/expiring", authorizePermissions(...DMS_VERIFIERS), getExpiringHandler);
 router.get("/analytics", authorizePermissions(...DMS_VERIFIERS), getDmsAnalyticsHandler);
-router.post("/:id/submit", submitForVerificationHandler);
+router.post("/:id/submit", authorizePermissions(...DMS_SELF_OR_VERIFIER), submitForVerificationHandler);
 router.post("/:id/verify", authorizePermissions(...DMS_VERIFIERS), verifyDocumentHandler);
 router.post("/:id/reject", authorizePermissions(...DMS_VERIFIERS), rejectDocumentHandler);
 router.post("/:id/request-correction", authorizePermissions(...DMS_VERIFIERS), requestCorrectionHandler);
-router.route("/:id/versions").get(listVersionsHandler).post(addVersionHandler);
-router.post("/:id/share", shareDocumentHandler);
-router.post("/:id/revoke-access", revokeAccessHandler);
-router.post("/:id/archive", archiveDocumentHandler);
-router.post("/:id/restore", restoreDocumentHandler);
+router.route("/:id/versions").get(authorizePermissions(...DMS_SELF_OR_VERIFIER), listVersionsHandler).post(authorizePermissions(...DMS_SELF_OR_VERIFIER), addVersionHandler);
+router.post("/:id/share", authorizePermissions(...DMS_SELF_OR_VERIFIER), shareDocumentHandler);
+router.post("/:id/revoke-access", authorizePermissions(...DMS_SELF_OR_VERIFIER), revokeAccessHandler);
+router.post("/:id/archive", authorizePermissions(...DMS_SELF_OR_VERIFIER), archiveDocumentHandler);
+router.post("/:id/restore", authorizePermissions(...DMS_SELF_OR_VERIFIER), restoreDocumentHandler);
 
 export default router;

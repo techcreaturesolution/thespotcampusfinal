@@ -12,12 +12,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, "..");
 
 describe("S9-08 Exportable Reports Frontend Helpers & Wiring", () => {
-  test("EXPORT_REPORT_TYPES covers all 7 S9 reports plus institutionalDashboard and EXPORT_FORMAT_OPTIONS supports csv and xlsx", () => {
+  test("EXPORT_REPORT_TYPES covers all 7 S9 reports plus institutionalDashboard and EXPORT_FORMAT_OPTIONS supports csv, xlsx, and pdf", () => {
     assert.equal(EXPORT_REPORT_TYPES.length, 8);
     assert.ok(EXPORT_REPORT_TYPES.some((r) => r.value === "institutionalDashboard"));
     assert.deepEqual(
       EXPORT_FORMAT_OPTIONS.map((f) => f.value),
-      ["csv", "xlsx"],
+      ["csv", "xlsx", "pdf"],
     );
   });
 

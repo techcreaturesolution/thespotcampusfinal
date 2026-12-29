@@ -13,3 +13,12 @@ export const listCompanyActivities = async (req, res) => {
   );
   res.status(StatusCodes.OK).json(data);
 };
+
+export const createCompanyActivity = async (req, res) => {
+  const activity = await companyActivityService.createCompanyActivity(
+    req.user,
+    req.params.companyId,
+    req.body,
+  );
+  res.status(StatusCodes.CREATED).json({ msg: "Company activity logged", activity });
+};

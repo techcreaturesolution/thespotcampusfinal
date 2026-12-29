@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { FiGrid, FiMail, FiPhone, FiGlobe, FiMapPin, FiCheckCircle, FiClock, FiXCircle } from "react-icons/fi";
+import { FiGrid, FiMail, FiPhone, FiGlobe, FiMapPin, FiCheckCircle, FiClock, FiXCircle, FiCheck, FiX } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import Loading from "../../common/components/Loading";
 import PageHeader from "../../common/components/PageHeader";
 import DataTable from "../../common/components/DataTable";
+import IconButton from "../../common/components/IconButton";
 
 const ManageCollege = () => {
   const [colleges, setColleges] = useState([]);
@@ -24,6 +25,18 @@ const ManageCollege = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handleStatus = async (id, status) => {
+    try {
+      await customFetch.patch(`/college/${id}/status/${status}`);
+      toast.success(`College ${status.toLowerCase()}`);
+      fetchData();
+    } catch (err) {
+      toast.error(err?.response?.data?.msg || "Failed to update college status");
+    }
+  };
+
+  const pendingCount = colleges.filter((c) => !c.college_verified || c.college_verified === "0" || c.college_verified === "Pending").length;
 
   const getStatusBadge = (verifiedStatus) => {
     switch (verifiedStatus) {
@@ -55,8 +68,8 @@ const ManageCollege = () => {
       <PageHeader
         icon={FiGrid}
         title="Affiliated Colleges"
-        subtitle="Manage and view all registered colleges under your university affiliation."
-        badge={`${colleges.length} colleges`}
+        subtitle="Manage, verify, and view all registered colleges under your university affiliation."
+        badge={pendingCount > 0 ? `${pendingCount} pending` : `${colleges.length} colleges`}
       />
 
       <DataTable
@@ -151,6 +164,37 @@ const ManageCollege = () => {
             render: (c) => (
               <div className="flex items-center justify-center py-1.5">
                 {getStatusBadge(c.college_verified)}
+              </div>
+            ),
+          },
+          {
+            key: "actions",
+            label: "Actions",
+            className: "w-28 text-center",
+            render: (c) => (
+              <div className="flex items-center justify-center gap-1 py-1.5">
+                {c.college_verified !== "Approved" ? (
+                  <>
+                    <IconButton
+                      variant="success"
+                      title="Approve College"
+                      onClick={() => handleStatus(c._id, "Approved")}
+                    >
+                      <FiCheck className="w-4 h-4" />
+                    </IconButton>
+                    {c.college_verified !== "Rejected" && (
+                      <IconButton
+                        variant="danger"
+                        title="Reject College"
+                        onClick={() => handleStatus(c._id, "Rejected")}
+                      >
+                        <FiX className="w-4 h-4" />
+                      </IconButton>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-400">Verified</span>
+                )}
               </div>
             ),
           },

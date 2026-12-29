@@ -14,6 +14,7 @@ import {
   deleteTrainingProgram,
   enrollStudentInBatch,
   exportBatchAttendanceReport,
+  generateSessionQrToken,
   getBatchAttendanceSummary,
   getBatchDashboardDetails,
   getEligibleStudentsForProgram,
@@ -32,6 +33,7 @@ import {
   listAllTrainingBatches,
   listBatchSessions,
   listBatchStudents,
+  listBatchFeedback,
   listProgramBatches,
   listProgramMaterials,
   listProgramModules,
@@ -39,10 +41,12 @@ import {
   listTrainers,
   listTrainingPrograms,
   markSessionAttendance,
+  qrCheckInAttendance,
   removeStudentFromBatch,
   requestAttendanceCorrection,
   reviewAttendanceCorrection,
   searchTrainersWithMatch,
+  submitBatchFeedback,
   transferStudentBetweenBatches,
   updateAssignmentStatus,
   updateTrainerAvailability,
@@ -344,5 +348,25 @@ export async function getStudentAttendanceHistoryHandler(req, res) {
 
 export async function exportBatchAttendanceReportHandler(req, res) {
   const result = await exportBatchAttendanceReport(req.params.batchId, req.query, req.user);
+  res.status(StatusCodes.OK).json(result);
+}
+
+export async function generateSessionQrTokenHandler(req, res) {
+  const result = await generateSessionQrToken(req.params.sessionId, req.body, req.user);
+  res.status(StatusCodes.OK).json(result);
+}
+
+export async function qrCheckInAttendanceHandler(req, res) {
+  const result = await qrCheckInAttendance(req.body, req.user);
+  res.status(StatusCodes.OK).json(result);
+}
+
+export async function submitBatchFeedbackHandler(req, res) {
+  const result = await submitBatchFeedback(req.params.batchId, req.body, req.user);
+  res.status(StatusCodes.CREATED).json(result);
+}
+
+export async function listBatchFeedbackHandler(req, res) {
+  const result = await listBatchFeedback(req.params.batchId, req.user);
   res.status(StatusCodes.OK).json(result);
 }

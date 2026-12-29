@@ -37,7 +37,7 @@ router.route("/")
   .get(authenticateUser, authorizePermissions("Admin", "College", "University", "TPO"), getAllStudents)
   .post(uploadProfileImage, validateUploadedFile, studentValidation, createStudent);
 
-router.patch("/:id/verify", authenticateUser, authorizePermissions("Admin", "College", "TPO"), verifyStudent);
+router.patch("/:id/verify", authenticateUser, authorizePermissions("College", "TPO"), verifyStudent);
 
 // S6-02: Selectable resumes list for authenticated student
 router.get(

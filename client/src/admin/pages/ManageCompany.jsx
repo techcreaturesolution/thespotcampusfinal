@@ -29,7 +29,6 @@ import PageHeader from "../../common/components/PageHeader";
 import IconButton from "../../common/components/IconButton";
 import CompanyMasterModal from "../../common/components/CompanyMasterModal";
 import CompanyContactsSection from "../../common/components/CompanyContactsSection";
-import CompanyRecruitersSection from "../../common/components/CompanyRecruitersSection";
 import CompanyActivityTimeline from "../../common/components/CompanyActivityTimeline";
 import CompanyRemindersSection from "../../common/components/CompanyRemindersSection";
 import CompanyHiringHistorySection from "../../common/components/CompanyHiringHistorySection";
@@ -99,7 +98,10 @@ const readInitialFiltersFromUrl = () => {
 
 const ManageCompany = () => {
   const outlet = useOutletContext() || {};
-  const isAdmin = !outlet.role || normalizeRole(outlet.canonicalRole || outlet.role) === "Super Admin";
+  const canonicalUserRole = normalizeRole(outlet.canonicalRole || outlet.role);
+  const isAdmin = !outlet.role || canonicalUserRole === "Super Admin";
+  const canManageCompanies = isAdmin;
+  const effectiveCrmRole = isAdmin ? "Admin" : (outlet.role || canonicalUserRole);
   const initialFilters = useMemo(() => readInitialFiltersFromUrl(), []);
   const [companies, setCompanies] = useState([]);
   const [facets, setFacets] = useState(null);
@@ -120,7 +122,6 @@ const ManageCompany = () => {
     company: null,
   });
   const [contactsCompany, setContactsCompany] = useState(null);
-  const [recruitersCompany, setRecruitersCompany] = useState(null);
   const [activityCompany, setActivityCompany] = useState(null);
   const [remindersCompany, setRemindersCompany] = useState(null);
   const [hiringHistoryCompany, setHiringHistoryCompany] = useState(null);
@@ -242,7 +243,7 @@ const ManageCompany = () => {
         subtitle="Manage canonical employer identities, metadata, lifecycle states, and recruiter verifications."
         badge={pendingCount > 0 ? `${pendingCount} pending` : `${pagination.total} total`}
         action={
-          isAdmin ? (
+          canManageCompanies ? (
             <button
               type="button"
               onClick={() => setModalState({ isOpen: true, mode: "create", company: null })}
@@ -590,37 +591,30 @@ const ManageCompany = () => {
                             title="Manage Contacts"
                             onClick={() => setContactsCompany(c)}
                           >
-                            <FiUsers className="w-4 h-4 text-[#3730a3]" />
-                          </IconButton>
-                          <IconButton
-                            variant="neutral"
-                            title="Manage Recruiters"
-                            onClick={() => setRecruitersCompany(c)}
-                          >
-                            <FiShield className="w-4 h-4 text-emerald-700" />
+                            <FiUsers className="w-4 h-4 text-[#3730a3] group-hover:text-white transition-colors" />
                           </IconButton>
                           <IconButton
                             variant="neutral"
                             title="Activity Timeline"
                             onClick={() => setActivityCompany(c)}
                           >
-                            <FiClock className="w-4 h-4 text-amber-600" />
+                            <FiClock className="w-4 h-4 text-amber-600 group-hover:text-white transition-colors" />
                           </IconButton>
                           <IconButton
                             variant="neutral"
                             title="Follow-up Reminders"
                             onClick={() => setRemindersCompany(c)}
                           >
-                            <FiBell className="w-4 h-4 text-rose-600" />
+                            <FiBell className="w-4 h-4 text-rose-600 group-hover:text-white transition-colors" />
                           </IconButton>
                           <IconButton
                             variant="neutral"
                             title="Hiring History"
                             onClick={() => setHiringHistoryCompany(c)}
                           >
-                            <FiAward className="w-4 h-4 text-teal-700" />
+                            <FiAward className="w-4 h-4 text-teal-700 group-hover:text-white transition-colors" />
                           </IconButton>
-                          {isAdmin && !isArchived && (
+                          {canManageCompanies && !isArchived && (
                             <IconButton
                               variant="neutral"
                               title="Edit Company"
@@ -671,7 +665,7 @@ const ManageCompany = () => {
                               title="Suspend Company"
                               onClick={() => openLifecycleAction(c, { action: "SUSPEND", label: "Suspend", target_state: "Suspended", requires_reason: true })}
                             >
-                              <FiPauseCircle className="w-4 h-4 text-amber-600" />
+                              <FiPauseCircle className="w-4 h-4 text-amber-600 group-hover:text-white transition-colors" />
                             </IconButton>
                           )}
                           {isAdmin && (
@@ -680,10 +674,10 @@ const ManageCompany = () => {
                               title="Lifecycle & History"
                               onClick={() => openLifecycleAction(c, null)}
                             >
-                              <FiSliders className="w-4 h-4 text-[#3730a3]" />
+                              <FiSliders className="w-4 h-4 text-[#3730a3] group-hover:text-white transition-colors" />
                             </IconButton>
                           )}
-                          {isAdmin && (isArchived ? (
+                          {canManageCompanies && (isArchived ? (
                             <IconButton
                               variant="success"
                               title="Restore Archived Company"
@@ -769,37 +763,7 @@ const ManageCompany = () => {
             <CompanyContactsSection
               companyId={contactsCompany._id}
               companyName={contactsCompany.company_name}
-              role="Admin"
-            />
-          </div>
-        </div>
-      )}
-
-      {recruitersCompany && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-50 rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200">
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">
-                  Recruiters &amp; Team Access — {recruitersCompany.company_name}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Manage authenticated company recruiters, least-privilege roles, invitations, and primary ownership.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRecruitersCompany(null)}
-                className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                title="Close"
-              >
-                <FiX className="w-4 h-4" />
-              </button>
-            </div>
-            <CompanyRecruitersSection
-              companyId={recruitersCompany._id}
-              companyName={recruitersCompany.company_name}
-              role="Admin"
+              role={effectiveCrmRole}
             />
           </div>
         </div>
@@ -891,7 +855,7 @@ const ManageCompany = () => {
               companyId={hiringHistoryCompany._id}
               companyName={hiringHistoryCompany.company_name}
               canManage={true}
-              canCorrect={true}
+              canCorrect={isAdmin}
             />
           </div>
         </div>

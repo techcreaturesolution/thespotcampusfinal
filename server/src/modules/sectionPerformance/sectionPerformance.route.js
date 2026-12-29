@@ -8,7 +8,7 @@ import {
 } from "./sectionPerformance.controller.js";
 
 const router = Router();
-const MANAGER_ROLES = ["Admin", "TPO", "College"];
+const MANAGER_ROLES = ["Admin", "TPO", "College", "Academic & Training Coordinator"];
 
 router
   .route("/student")

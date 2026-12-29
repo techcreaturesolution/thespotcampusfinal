@@ -339,7 +339,7 @@ describe("RBAC Role Provisioning & Security Controls", () => {
             body: {
               full_name: "Bad Link",
               email: "badlink@test.com",
-              role: CANONICAL_ROLES.TPO_PLACEMENT_OFFICER,
+              role: CANONICAL_ROLES.COLLEGE_ADMIN,
               password: "StrongPass!2026",
               university_id: uniA,
               college_id: colB1,
@@ -447,12 +447,11 @@ describe("RBAC Role Provisioning & Security Controls", () => {
         user: collegeAdminA,
         headers: {},
         body: {
-          full_name: "Eval A",
-          email: "evala@test.com",
-          role: CANONICAL_ROLES.EVALUATOR_MENTOR,
+          full_name: "TPO A",
+          email: "tpoa_scope@test.com",
+          role: CANONICAL_ROLES.TPO_PLACEMENT_OFFICER,
           password: "StrongPass!2026",
           college_id: colA1,
-          assigned_exam_ids: [examA1],
         },
       },
       createRes,
@@ -500,13 +499,14 @@ describe("RBAC Role Provisioning & Security Controls", () => {
       () =>
         createRbacUserHandler(
           {
-            user: superAdmin,
+            user: collegeAdminA,
             headers: {},
             body: {
               full_name: "Dup Student Email",
               email: "existing.student@test.com",
               role: CANONICAL_ROLES.EVALUATOR_MENTOR,
               password: "StrongPass!2026",
+              college_id: colA1,
             },
           },
           makeMockRes(),
@@ -519,13 +519,14 @@ describe("RBAC Role Provisioning & Security Controls", () => {
       () =>
         createRbacUserHandler(
           {
-            user: superAdmin,
+            user: collegeAdminA,
             headers: {},
             body: {
               full_name: "Weak Pass",
               email: "weak@test.com",
               role: CANONICAL_ROLES.EVALUATOR_MENTOR,
               password: "password123",
+              college_id: colA1,
             },
           },
           makeMockRes(),

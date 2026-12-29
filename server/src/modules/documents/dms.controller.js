@@ -6,6 +6,7 @@ import {
   getExpiringDocuments,
   listDmsCategories,
   listDocumentVersions,
+  listVerificationQueue,
   rejectOrRequestCorrection,
   revokeDocumentAccess,
   shareDocument,
@@ -29,6 +30,15 @@ export async function createCategoryHandler(req, res) {
 export async function listCategoriesHandler(req, res) {
   try {
     const data = await listDmsCategories({ user: req.user });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return handleError(res, err);
+  }
+}
+
+export async function listVerificationQueueHandler(req, res) {
+  try {
+    const data = await listVerificationQueue({ user: req.user });
     return res.status(200).json({ success: true, data });
   } catch (err) {
     return handleError(res, err);

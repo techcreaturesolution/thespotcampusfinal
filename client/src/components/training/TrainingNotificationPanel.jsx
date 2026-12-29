@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiBell, FiCheck, FiSend } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 
 const TrainingNotificationPanel = ({ userRole = "TPO" }) => {
-  const isCoordinator = ["Admin", "TPO", "College"].includes(userRole);
+  const isCoordinator = hasAllowedRole(userRole, ["Admin", "TPO", "College", "Academic & Training Coordinator"]);
   const [subTab, setSubTab] = useState("inbox");
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);

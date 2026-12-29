@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiBookOpen, FiSliders, FiTrendingUp } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 
 const AcademicReadinessPanel = ({ userRole = "College", studentId = null }) => {
-  const canManage = ["Admin", "College"].includes(userRole);
+  const canManage = hasAllowedRole(userRole, ["Admin", "College", "TPO", "Academic & Training Coordinator"]);
   const isStudent = userRole === "Student";
   const [rule, setRule] = useState(null);
   const [academic, setAcademic] = useState(null);

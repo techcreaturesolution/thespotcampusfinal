@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiCheckCircle, FiDownload, FiTrendingUp, FiXCircle } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 
 const TrainingCompletionPanel = ({ userRole = "TPO" }) => {
-  const isCoordinator = ["Admin", "TPO", "College"].includes(userRole);
+  const isCoordinator = hasAllowedRole(userRole, ["Admin", "TPO", "College", "Academic & Training Coordinator"]);
   const [programs, setPrograms] = useState([]);
   const [selectedProgramId, setSelectedProgramId] = useState("");
   const [statusFilter, setStatusFilter] = useState("");

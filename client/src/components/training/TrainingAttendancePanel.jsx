@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiAlertTriangle, FiCheckSquare, FiDownload, FiLock } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 
 const TrainingAttendancePanel = ({ userRole = "TPO" }) => {
-  const isCoordinator = ["Admin", "TPO", "College"].includes(userRole);
+  const isCoordinator = hasAllowedRole(userRole, ["Admin", "TPO", "College", "Academic & Training Coordinator"]);
   const [programs, setPrograms] = useState([]);
   const [batches, setBatches] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -16,6 +17,18 @@ const TrainingAttendancePanel = ({ userRole = "TPO" }) => {
   const [marks, setMarks] = useState({});
   const [batchSummary, setBatchSummary] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [qrTokenData, setQrTokenData] = useState(null);
+
+  const handleGenerateQr = async () => {
+    if (!sessionId) return;
+    try {
+      const { data } = await customFetch.post(`/training/sessions/${sessionId}/qr-token`, { ttl_minutes: 30 });
+      setQrTokenData(data);
+      toast.success("QR check-in token generated");
+    } catch (err) {
+      toast.error(err.response?.data?.msg || "Failed to generate QR token");
+    }
+  };
 
   useEffect(() => {
     customFetch
@@ -154,16 +167,46 @@ const TrainingAttendancePanel = ({ userRole = "TPO" }) => {
         <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
           <FiCheckSquare className="text-indigo-600" /> Training Attendance Management
         </h3>
-        {batchId && (
+        <div className="flex flex-wrap gap-2">
+          {sessionId && (
+            <button
+              type="button"
+              onClick={handleGenerateQr}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold"
+            >
+              Generate QR Token
+            </button>
+          )}
+          {batchId && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 text-white font-semibold"
+            >
+              <FiDownload /> Export Batch CSV
+            </button>
+          )}
+        </div>
+      </div>
+
+      {qrTokenData?.qr_token && (
+        <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-bold text-indigo-900">Session QR Check-In Token (Valid 30 mins)</div>
+            <div className="font-mono text-[11px] text-indigo-700 break-all">{qrTokenData.qr_token}</div>
+          </div>
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 text-white font-semibold"
+            onClick={() => {
+              navigator.clipboard?.writeText(qrTokenData.qr_token);
+              toast.success("Token copied");
+            }}
+            className="px-3 py-1 rounded bg-white border border-indigo-300 text-indigo-700 font-bold"
           >
-            <FiDownload /> Export Batch CSV
+            Copy Token
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
         <select

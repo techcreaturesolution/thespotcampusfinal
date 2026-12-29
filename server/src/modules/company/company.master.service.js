@@ -318,7 +318,7 @@ export const createCompanyMasterService = (deps = {}) => {
           COMPANY_ERROR_CODES.COMPANY_ACCESS_DENIED,
         );
       }
-      if (actorRole !== "Admin" && !COMPANY_SELF_EDITABLE_FIELDS.includes(key)) {
+      if (!["Admin", "TPO", "College"].includes(actorRole) && !COMPANY_SELF_EDITABLE_FIELDS.includes(key)) {
         if (["company_verified", "company_status", "lifecycle_status", "institute_ids"].includes(key)) {
           throw new UnauthorizedError(
             `Only Admin can modify '${key}'`,
@@ -500,10 +500,10 @@ export const createCompanyMasterService = (deps = {}) => {
   };
 
   const createCompanyMaster = async (actor, payload, file = null, reqMeta = {}) => {
-    if (!actor || actor.role !== "Admin") {
+    if (!actor || !["Admin", "TPO", "College"].includes(actor.role)) {
       await cleanupTempFile(file);
       throw new UnauthorizedError(
-        "Only platform Admin can create canonical companies via /api/companies",
+        "Only Admin, TPO, or College can create canonical companies via /api/companies",
         COMPANY_ERROR_CODES.COMPANY_ACCESS_DENIED,
       );
     }
@@ -1115,7 +1115,7 @@ export const createCompanyMasterService = (deps = {}) => {
     let newLogoPublicId = null;
     try {
       assertValidId(companyId);
-      if (!actor || !["Admin", "Company"].includes(actor.role)) {
+      if (!actor || !["Admin", "Company", "TPO", "College"].includes(actor.role)) {
         throw new UnauthorizedError("Unauthorized to update company", COMPANY_ERROR_CODES.COMPANY_ACCESS_DENIED);
       }
       if (actor.role === "Company" && String(actor.userId) !== String(companyId)) {
@@ -1778,9 +1778,9 @@ export const createCompanyMasterService = (deps = {}) => {
   };
 
   const archiveOrDeleteCompany = async (actor, companyId, reqMeta = {}) => {
-    if (!actor || actor.role !== "Admin") {
+    if (!actor || !["Admin", "TPO", "College"].includes(actor.role)) {
       throw new UnauthorizedError(
-        "Only platform Admin can archive companies",
+        "Only Admin, TPO, or College can archive companies",
         COMPANY_ERROR_CODES.COMPANY_ACCESS_DENIED,
       );
     }

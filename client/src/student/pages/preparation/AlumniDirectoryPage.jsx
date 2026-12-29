@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { toast } from "react-toastify";
 import { FiRefreshCw, FiUsers } from "react-icons/fi";
 import customFetch from "../../../utils/customFetch";
+import { normalizeRole } from "../../../common/utils/roleUtils";
 
 const AlumniDirectoryPage = () => {
+  const outlet = useOutletContext() || {};
+  const canonicalRole = normalizeRole(outlet.canonicalRole || outlet.role);
+  const canSelfRegister = Boolean(canonicalRole && canonicalRole !== "Student");
   const [alumni, setAlumni] = useState([]);
   const [mentorOnly, setMentorOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -58,17 +63,19 @@ const AlumniDirectoryPage = () => {
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-5 text-xs">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => setShowRegister((v) => !v)}
-          className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700"
-        >
-          {showRegister ? "Close Registration" : "+ Register as Alumni"}
-        </button>
-      </div>
+      {canSelfRegister && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setShowRegister((v) => !v)}
+            className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700"
+          >
+            {showRegister ? "Close Registration" : "+ Register as Alumni"}
+          </button>
+        </div>
+      )}
 
-      {showRegister && (
+      {canSelfRegister && showRegister && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -79,7 +86,7 @@ const AlumniDirectoryPage = () => {
               });
               toast.success("Alumni profile submitted for verification");
               setShowRegister(false);
-              fetchDirectory();
+              loadDirectory();
             } catch (err) {
               toast.error(err?.response?.data?.msg || err?.response?.data?.message || "Failed to register alumni");
             }

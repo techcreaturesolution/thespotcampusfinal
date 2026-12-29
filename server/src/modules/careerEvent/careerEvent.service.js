@@ -2,9 +2,19 @@ import mongoose from "mongoose";
 import tbl_audit_log from "../audit/auditLog.model.js";
 import tbl_student from "../student/student.model.js";
 import { toObjectId } from "../exam/aptitude.service.js";
+import { normalizeRole } from "../../rbac/roleRegistry.js";
 import { tbl_career_event, tbl_career_event_registration } from "./careerEvent.model.js";
 
-const MANAGER_ROLES = new Set(["Admin", "TPO", "College", "Faculty"]);
+const MANAGER_ROLES = new Set(["Super Admin", "TPO / Placement Officer", "College Admin", "Academic & Training Coordinator"]);
+
+function isManagerRole(role) {
+  const canonical = normalizeRole(role);
+  return Boolean(canonical && MANAGER_ROLES.has(canonical));
+}
+
+function isSuperAdmin(role) {
+  return normalizeRole(role) === "Super Admin";
+}
 
 function httpError(statusCode, message) {
   const err = new Error(message);
@@ -26,7 +36,7 @@ async function resolveQuery(q) {
 
 function resolveActorInstitute(actor = {}) {
   const inst = actor.instituteId || actor.collegeId || null;
-  if (actor.role !== "Admin" && !inst) {
+  if (!isSuperAdmin(actor.role) && !inst) {
     throw httpError(403, "Institute scope is required");
   }
   return inst ? toObjectId(inst, "institute_id") : null;
@@ -49,10 +59,10 @@ async function writeAuditSafe({ actor, action, targetId, details = {} }) {
 }
 
 export async function createCareerEvent(payload = {}, actor = {}) {
-  if (!actor || !MANAGER_ROLES.has(actor.role)) {
-    throw httpError(403, "Only Admin, TPO, College, or Faculty can create career events");
+  if (!actor || !isManagerRole(actor.role)) {
+    throw httpError(403, "Only Admin, TPO, College, or Academic & Training Coordinator can create career events");
   }
-  const instituteId = actor.role === "Admin" && payload.institute_id
+  const instituteId = isSuperAdmin(actor.role) && payload.institute_id
     ? toObjectId(payload.institute_id, "institute_id")
     : resolveActorInstitute(actor);
 
@@ -87,7 +97,7 @@ export async function createCareerEvent(payload = {}, actor = {}) {
 }
 
 export async function updateCareerEventStatus(eventId, status, actor = {}) {
-  if (!actor || !MANAGER_ROLES.has(actor.role)) {
+  if (!actor || !isManagerRole(actor.role)) {
     throw httpError(403, "Only authorized institutional users can change event status");
   }
   if (!["DRAFT", "PUBLISHED", "CANCELLED", "ARCHIVED"].includes(status)) {
@@ -97,7 +107,7 @@ export async function updateCareerEventStatus(eventId, status, actor = {}) {
   const event = await tbl_career_event.findById(eId);
   if (!event) throw httpError(404, "Career event not found");
 
-  if (actor.role !== "Admin" && String(event.institute_id) !== String(resolveActorInstitute(actor))) {
+  if (!isSuperAdmin(actor.role) && String(event.institute_id) !== String(resolveActorInstitute(actor))) {
     throw httpError(403, "Cross-institution event access denied");
   }
 
@@ -112,17 +122,18 @@ export async function updateCareerEventStatus(eventId, status, actor = {}) {
 export async function listCareerEvents(query = {}, actor = {}) {
   if (!actor || !actor.userId) throw httpError(401, "Authentication required");
   const filter = {};
-  if (actor.role === "Student") {
+  const isStudent = normalizeRole(actor.role) === "Student";
+  if (isStudent) {
     filter.status = "PUBLISHED";
     if (actor.instituteId) filter.institute_id = toObjectId(actor.instituteId, "institute_id");
-  } else if (actor.role !== "Admin") {
+  } else if (!isSuperAdmin(actor.role)) {
     filter.institute_id = resolveActorInstitute(actor);
   } else if (query.institute_id) {
     filter.institute_id = toObjectId(query.institute_id, "institute_id");
   }
 
   if (query.category) filter.category = String(query.category);
-  if (query.status && actor.role !== "Student") filter.status = String(query.status);
+  if (query.status && !isStudent) filter.status = String(query.status);
 
   const events = isModelActive(tbl_career_event, "find")
     ? await resolveQuery(tbl_career_event.find(filter).sort({ event_date: 1 }).limit(50))
@@ -204,13 +215,13 @@ export async function cancelCareerEventRegistration(eventId, actor = {}) {
 }
 
 export async function listEventRegistrations(eventId, actor = {}) {
-  if (!actor || !MANAGER_ROLES.has(actor.role)) {
+  if (!actor || !isManagerRole(actor.role)) {
     throw httpError(403, "Only authorized institutional users can view event registrations");
   }
   const eId = toObjectId(eventId, "event_id");
   const event = await resolveQuery(tbl_career_event.findById(eId));
   if (!event) throw httpError(404, "Career event not found");
-  if (actor.role !== "Admin" && String(event.institute_id) !== String(resolveActorInstitute(actor))) {
+  if (!isSuperAdmin(actor.role) && String(event.institute_id) !== String(resolveActorInstitute(actor))) {
     throw httpError(403, "Cross-institution access denied");
   }
 
@@ -221,13 +232,13 @@ export async function listEventRegistrations(eventId, actor = {}) {
 }
 
 export async function markEventAttendance(eventId, records = [], actor = {}) {
-  if (!actor || !MANAGER_ROLES.has(actor.role)) {
+  if (!actor || !isManagerRole(actor.role)) {
     throw httpError(403, "Only authorized organizers can mark attendance");
   }
   const eId = toObjectId(eventId, "event_id");
   const event = await resolveQuery(tbl_career_event.findById(eId));
   if (!event) throw httpError(404, "Career event not found");
-  if (actor.role !== "Admin" && String(event.institute_id) !== String(resolveActorInstitute(actor))) {
+  if (!isSuperAdmin(actor.role) && String(event.institute_id) !== String(resolveActorInstitute(actor))) {
     throw httpError(403, "Cross-institution attendance modification denied");
   }
 
@@ -263,7 +274,7 @@ export async function submitEventFeedback(eventId, payload = {}, actor = {}) {
     return { feedback: reg.student_feedback };
   }
 
-  if (!MANAGER_ROLES.has(actor.role)) throw httpError(403, "Unauthorized feedback submission");
+  if (!isManagerRole(actor.role)) throw httpError(403, "Unauthorized feedback submission");
   const event = await tbl_career_event.findById(eId);
   if (!event) throw httpError(404, "Career event not found");
   event.organizer_feedback = {

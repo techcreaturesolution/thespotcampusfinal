@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiCalendar, FiLayers, FiPlus, FiRefreshCw, FiUserPlus, FiUsers } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 
 const BatchManagementPanel = ({ userRole = "TPO" }) => {
-  const isCoordinator = ["Admin", "TPO", "College"].includes(userRole);
+  const isCoordinator = hasAllowedRole(userRole, ["Admin", "TPO", "College", "Academic & Training Coordinator"]);
   const [batches, setBatches] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [trainers, setTrainers] = useState([]);

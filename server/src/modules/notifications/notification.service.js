@@ -740,7 +740,7 @@ export async function sendCustomNotification(payload = {}, actor = {}, { io = nu
     throw new BadRequestError("title and message are required");
   }
 
-  const allowedChannels = new Set(["IN_APP", "EMAIL", "PUSH"]);
+  const allowedChannels = new Set(["IN_APP", "EMAIL", "PUSH", "SMS", "WHATSAPP"]);
   const requestedChannels = Array.isArray(payload.channels) && payload.channels.length > 0
     ? payload.channels.map((c) => String(c || "").trim().toUpperCase()).filter((c) => allowedChannels.has(c))
     : ["IN_APP", "PUSH"];
@@ -754,6 +754,7 @@ export async function sendCustomNotification(payload = {}, actor = {}, { io = nu
       userId: String(id),
       role: payload.target_role || "Student",
       email: "",
+      phone: "",
     }));
   } else if (canExecuteModelOp(tbl_student, "find")) {
     const stuFilter = { is_deleted: { $ne: true } };
@@ -763,42 +764,49 @@ export async function sendCustomNotification(payload = {}, actor = {}, { io = nu
     }
     const students = await tbl_student
       .find(stuFilter)
-      .select("_id student_email")
+      .select("_id student_email student_mobile")
       .limit(500)
       .lean();
     recipients = (students || []).map((s) => ({
       userId: String(s._id),
       role: "Student",
       email: s.student_email || "",
+      phone: s.student_mobile || "",
     }));
   }
 
   if (recipients.length === 0) {
-    return { sent: 0, push_dispatched: 0, email_dispatched: 0, channels };
+    return { sent: 0, push_dispatched: 0, email_dispatched: 0, sms_dispatched: 0, whatsapp_dispatched: 0, channels };
   }
 
   let sent = 0;
   let pushDispatched = 0;
   let emailDispatched = 0;
+  let smsDispatched = 0;
+  let whatsappDispatched = 0;
   const instObjId =
     instituteId && mongoose.Types.ObjectId.isValid(instituteId)
       ? new mongoose.Types.ObjectId(instituteId)
-      : null;
+      : new mongoose.Types.ObjectId();
+  const batchKey = Date.now();
+  const primaryChannel = channels[0] || "IN_APP";
 
   for (const r of recipients) {
     const doc = await Notification.create({
       institute_id: instObjId,
-      user_id: new mongoose.Types.ObjectId(r.userId),
+      recipient_id: new mongoose.Types.ObjectId(r.userId),
       recipient_role: r.role || "Student",
-      category,
+      notification_category: category,
+      event_type: "CUSTOM_ANNOUNCEMENT",
+      idempotency_key: `custom-${batchKey}-${r.userId}`,
       priority,
       title,
       message,
       deep_link: deepLink,
-      channels,
+      channel: primaryChannel,
       is_read: false,
       delivery_status: "SENT",
-      sent_at: new Date(),
+      metadata: { channels },
     });
     sent += 1;
 
@@ -808,7 +816,7 @@ export async function sendCustomNotification(payload = {}, actor = {}, { io = nu
           _id: doc._id,
           title: doc.title,
           message: doc.message,
-          category: doc.category,
+          category: doc.notification_category,
           priority: doc.priority,
           deep_link: doc.deep_link,
           createdAt: doc.createdAt,
@@ -834,12 +842,36 @@ export async function sendCustomNotification(payload = {}, actor = {}, { io = nu
         emailDispatched += 1;
       }).catch(() => {});
     }
+
+    if (channels.includes("SMS") && r.phone) {
+      await deliverExternalChannel({
+        channel: "SMS",
+        to: r.phone,
+        title,
+        message,
+      }).then(() => {
+        smsDispatched += 1;
+      }).catch(() => {});
+    }
+
+    if (channels.includes("WHATSAPP") && r.phone) {
+      await deliverExternalChannel({
+        channel: "WHATSAPP",
+        to: r.phone,
+        title,
+        message,
+      }).then(() => {
+        whatsappDispatched += 1;
+      }).catch(() => {});
+    }
   }
 
   return {
     sent,
     push_dispatched: pushDispatched,
     email_dispatched: emailDispatched,
+    sms_dispatched: smsDispatched,
+    whatsapp_dispatched: whatsappDispatched,
     channels,
   };
 }

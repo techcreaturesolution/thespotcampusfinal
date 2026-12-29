@@ -56,6 +56,7 @@ export const DRIVE_NOTIFICATION_EVENTS = Object.freeze([
   "TRAINING_CERTIFICATE_ISSUED",
   "TRAINING_CERTIFICATE_REVOKED",
   "TRAINING_ANNOUNCEMENT",
+  "CUSTOM_ANNOUNCEMENT",
 ]);
 
 const NotificationSchema = new mongoose.Schema(

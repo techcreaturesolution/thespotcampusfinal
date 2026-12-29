@@ -692,4 +692,39 @@ export const tbl_training_calendar_event =
   mongoose.models.tbl_training_calendar_event ||
   mongoose.model("tbl_training_calendar_event", TrainingCalendarEventSchema);
 
+const TrainingFeedbackSchema = new mongoose.Schema(
+  {
+    program_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_training_program",
+      required: true,
+      index: true,
+    },
+    batch_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_training_batch",
+      required: true,
+      index: true,
+    },
+    student_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "tbl_student",
+      required: true,
+      index: true,
+    },
+    institute_id: { type: mongoose.Schema.Types.ObjectId, ref: "tbl_college", default: null, index: true },
+    trainer_rating: { type: Number, required: true, min: 1, max: 5 },
+    content_rating: { type: Number, required: true, min: 1, max: 5 },
+    feedback: { type: String, default: "", trim: true, maxlength: 2000 },
+    submitted_at: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+TrainingFeedbackSchema.index({ batch_id: 1, student_id: 1 }, { unique: true });
+
+export const tbl_training_feedback =
+  mongoose.models.tbl_training_feedback ||
+  mongoose.model("tbl_training_feedback", TrainingFeedbackSchema);
+
 export default tbl_training_program;

@@ -57,8 +57,9 @@ import {
 import {
   validateActivityCompanyIdParam,
   validateActivityListQuery,
+  validateCreateActivityBody,
 } from "../companyActivities/companyActivity.validator.js";
-import { listCompanyActivities } from "../companyActivities/companyActivity.controller.js";
+import { createCompanyActivity, listCompanyActivities } from "../companyActivities/companyActivity.controller.js";
 import {
   validateCreateReminderBody,
   validateReminderCompanyIdParam,
@@ -101,19 +102,26 @@ router
     listCompanyContacts,
   )
   .post(
-    authorizePermissions("Admin", "Company", "Recruiter"),
+    authorizePermissions("Admin", "Company", "Recruiter", "College", "TPO"),
     validateContactCompanyIdParam,
     validateContactUpsertBody,
     createCompanyContact,
   );
 
-router.get(
-  "/:companyId/activities",
-  authorizePermissions("Admin", "Company", "Recruiter", "College", "TPO", "University"),
-  validateActivityCompanyIdParam,
-  validateActivityListQuery,
-  listCompanyActivities,
-);
+router
+  .route("/:companyId/activities")
+  .get(
+    authorizePermissions("Admin", "Company", "Recruiter", "College", "TPO", "University"),
+    validateActivityCompanyIdParam,
+    validateActivityListQuery,
+    listCompanyActivities,
+  )
+  .post(
+    authorizePermissions("Admin", "Company", "Recruiter", "College", "TPO"),
+    validateActivityCompanyIdParam,
+    validateCreateActivityBody,
+    createCompanyActivity,
+  );
 
 router
   .route("/:companyId/reminders")
@@ -236,7 +244,7 @@ router
     listCompanies,
   )
   .post(
-    authorizePermissions("Admin"),
+    authorizePermissions("Admin", "TPO", "College"),
     upload.single("company_logo"),
     validateCompanyMasterUpsert,
     createCompanyMaster,
@@ -250,13 +258,13 @@ router
     getCompanyById,
   )
   .patch(
-    authorizePermissions("Admin", "Company"),
+    authorizePermissions("Admin", "Company", "TPO", "College"),
     validateCompanyIdParam,
     upload.single("company_logo"),
     validateCompanyMasterUpsert,
     updateCompanyMaster,
   )
-  .delete(authorizePermissions("Admin"), validateCompanyIdParam, archiveCompany);
+  .delete(authorizePermissions("Admin", "TPO", "College"), validateCompanyIdParam, archiveCompany);
 
 router.patch(
   "/:id/status",

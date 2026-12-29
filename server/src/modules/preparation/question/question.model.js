@@ -24,6 +24,24 @@ const QuestionSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    question_type: {
+      type: String,
+      enum: [
+        "mcq_single",
+        "mcq_multiple",
+        "true_false",
+        "numerical",
+        "fill_blank",
+        "short_answer",
+        "matching",
+        "sql",
+        "output_prediction",
+        "debugging",
+        "assertion_reason",
+      ],
+      default: "mcq_single",
+      index: true,
+    },
     question_text: {
       type: String,
       required: true,
@@ -42,8 +60,18 @@ const QuestionSchema = new mongoose.Schema(
     ],
     correct_option_index: {
       type: Number,
-      required: true,
+      default: 0,
     },
+    correct_option_indices: [{ type: Number }],
+    correct_answer_text: { type: String, default: "" },
+    numeric_answer: { type: Number, default: null },
+    tolerance: { type: Number, default: 0 },
+    matching_pairs: [
+      {
+        left: { type: String, default: "" },
+        right: { type: String, default: "" },
+      },
+    ],
     explanation: {
       type: String,
       default: "",

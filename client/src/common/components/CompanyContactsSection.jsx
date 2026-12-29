@@ -52,7 +52,7 @@ const CompanyContactsSection = ({
   companyName = "",
   role = "Company",
 }) => {
-  const canManage = ["Admin", "Company"].includes(role);
+  const canManage = ["Admin", "Company", "TPO", "College", "Recruiter", "Super Admin", "TPO / Placement Officer", "College Admin", "Recruiter / Company HR"].includes(role);
 
   const [contacts, setContacts] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, total_pages: 1 });

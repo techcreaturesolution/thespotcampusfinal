@@ -14,7 +14,7 @@ import {
 } from "./enterpriseAccess.controller.js";
 
 const router = express.Router();
-const EAM_ADMINS = ["SuperAdmin", "Admin", "College"];
+const EAM_ADMINS = ["SuperAdmin", "Admin", "College", "University"];
 
 router.get("/roles", authorizePermissions(...EAM_ADMINS), listRolesHandler);
 router.put("/roles/:role/permissions", authorizePermissions(...EAM_ADMINS), upsertRolePermissionsHandler);

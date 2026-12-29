@@ -130,7 +130,7 @@ export async function listUnifiedCalendarEvents(actor = {}, query = {}) {
         ...instFilter,
         is_deleted: { $ne: true },
       })
-      .select("title category start_date end_date venue mode status")
+      .select("title category event_date start_time end_time venue online_meeting_url status")
       .limit(50)
       .lean(),
     tbl_training_program
@@ -266,18 +266,18 @@ export async function listUnifiedCalendarEvents(actor = {}, query = {}) {
 
   if (careerEventsRes.status === "fulfilled") {
     for (const ce of careerEventsRes.value || []) {
-      if (!ce.start_date) continue;
+      if (!ce.event_date) continue;
       items.push({
         id: `event-${ce._id}`,
         source: "career_event",
         editable: false,
         title: ce.title,
         category: "EVENT",
-        start_at: ce.start_date,
-        end_at: ce.end_date || ce.start_date,
-        venue: ce.venue || ce.mode || "",
-        meeting_url: "",
-        description: `Career Event (${ce.category || "Workshop"})`,
+        start_at: ce.event_date,
+        end_at: ce.event_date,
+        venue: ce.venue || "",
+        meeting_url: ce.online_meeting_url || "",
+        description: `Career Event (${ce.category || "Event"})`,
         status: ce.status === "CANCELLED" ? "CANCELLED" : "SCHEDULED",
       });
     }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiCheckCircle, FiEdit2, FiEye, FiLayers, FiPlus, FiPower } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 
 const EMPTY_FORM = {
   name: "",
@@ -21,7 +22,7 @@ const EMPTY_FORM = {
 };
 
 const ScoreComponentManager = ({ userRole = "College" }) => {
-  const canManage = ["Admin", "College"].includes(userRole);
+  const canManage = hasAllowedRole(userRole, ["Admin", "College", "TPO", "Academic & Training Coordinator"]);
   const [components, setComponents] = useState([]);
   const [compatibleMethods, setCompatibleMethods] = useState({});
   const [dataSources, setDataSources] = useState([]);

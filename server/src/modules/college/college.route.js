@@ -21,6 +21,6 @@ router
   .get(getCollege)
   .patch(authenticateUser, authorizePermissions("Admin", "University", "College"), upload.single("college_logo"), updateCollege)
   .delete(authenticateUser, authorizePermissions("Admin"), deleteCollege);
-router.route("/:id/status/:status").patch(authenticateUser, authorizePermissions("Admin"), updateStatus);
+router.route("/:id/status/:status").patch(authenticateUser, authorizePermissions("Admin", "University"), updateStatus);
 
 export default router;

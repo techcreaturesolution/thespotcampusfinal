@@ -183,9 +183,6 @@ const codingProblemSchema = new mongoose.Schema(
     description: { type: String, required: true, trim: true },
     objective: { type: String, default: "", trim: true },
     statement: { type: String, required: true, trim: true },
-    input_format: { type: String, default: "", trim: true },
-    output_format: { type: String, default: "", trim: true },
-    constraints: { type: String, default: "", trim: true },
     structured_constraints: [
       {
         expression: { type: String, required: true, trim: true },
@@ -242,7 +239,6 @@ const codingProblemSchema = new mongoose.Schema(
       ref: "tbl_coding_category",
       default: [],
     },
-    subtopic: { type: String, default: "", trim: true, maxlength: 120 },
     programming_concepts: { type: [String], default: [] },
     supported_languages: {
       type: [String],
@@ -251,8 +247,6 @@ const codingProblemSchema = new mongoose.Schema(
     default_language: { type: String, default: "", lowercase: true, trim: true },
     starter_code: { type: [starterCodeTemplateSchema], default: [] },
     reference_solutions: { type: [referenceSolutionSchema], default: [] },
-    expected_time_complexity: { type: String, default: "", trim: true, maxlength: 100 },
-    expected_space_complexity: { type: String, default: "", trim: true, maxlength: 100 },
     time_limit_ms: { type: Number, default: 2000, min: 100, max: 15000 },
     memory_limit_kb: { type: Number, default: 262144, min: 16384, max: 1048576 },
     marks: { type: Number, default: 10, min: 1 },
@@ -263,20 +257,6 @@ const codingProblemSchema = new mongoose.Schema(
       default: "TRIM",
     },
     numeric_tolerance: { type: Number, default: 1e-6, min: 0 },
-    tags: { type: [String], default: [] },
-    hints: [
-      {
-        text: { type: String, required: true, trim: true },
-        order: { type: Number, default: 1, min: 1 },
-        is_visible_to_students: { type: Boolean, default: true },
-      },
-    ],
-    editorial: {
-      summary: { type: String, default: "", trim: true },
-      approach: { type: String, default: "", trim: true },
-      complexity_analysis: { type: String, default: "", trim: true },
-      is_visible_to_students: { type: Boolean, default: false },
-    },
     status: {
       type: String,
       enum: CODING_PROBLEM_STATUSES,

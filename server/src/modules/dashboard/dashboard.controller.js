@@ -16,6 +16,7 @@ import { RecruitmentSubscription } from "../subscription/subscription.model.js";
 import tbl_exam_payment from "../subscription/exampayment.model.js";
 import { StatusCodes } from "http-status-codes";
 import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
+import { getTpoDashboardAnalytics } from "../analytics/tpoDashboard.service.js";
 
 export const getDashboardStats = async (req, res) => {
   try {
@@ -269,6 +270,23 @@ export const getDashboardStats = async (req, res) => {
       .sort("-createdAt")
       .limit(5);
 
+    let placementSummary = null;
+    if (
+      [
+        CANONICAL_ROLES.SUPER_ADMIN,
+        CANONICAL_ROLES.UNIVERSITY_ADMIN,
+        CANONICAL_ROLES.COLLEGE_ADMIN,
+        CANONICAL_ROLES.TPO_PLACEMENT_OFFICER,
+      ].includes(canonicalRole)
+    ) {
+      try {
+        const tpoKpis = await getTpoDashboardAnalytics({}, req.user);
+        placementSummary = tpoKpis?.summary || tpoKpis || null;
+      } catch {
+        placementSummary = null;
+      }
+    }
+
     res.status(StatusCodes.OK).json({
       stats: {
         totalStudents,
@@ -419,6 +437,23 @@ export const getAdminReport = async (req, res) => {
       .sort("-updatedAt")
       .limit(10);
 
+    let placementSummary = null;
+    if (
+      [
+        CANONICAL_ROLES.SUPER_ADMIN,
+        CANONICAL_ROLES.UNIVERSITY_ADMIN,
+        CANONICAL_ROLES.COLLEGE_ADMIN,
+        CANONICAL_ROLES.TPO_PLACEMENT_OFFICER,
+      ].includes(canonicalRole)
+    ) {
+      try {
+        const tpoKpis = await getTpoDashboardAnalytics({}, req.user);
+        placementSummary = tpoKpis?.summary || tpoKpis || null;
+      } catch {
+        placementSummary = null;
+      }
+    }
+
     res.status(StatusCodes.OK).json({
       counts: {
         students: studentsCount,
@@ -461,6 +496,7 @@ export const getAdminReport = async (req, res) => {
       },
       recentTransactions,
       recentPlacements,
+      placementSummary,
     });
   } catch (error) {
     res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
@@ -510,6 +546,23 @@ export const getAllTransactions = async (req, res) => {
 
     const transactions = [...studentTx, ...companyTx, ...examTx]
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    let placementSummary = null;
+    if (
+      [
+        CANONICAL_ROLES.SUPER_ADMIN,
+        CANONICAL_ROLES.UNIVERSITY_ADMIN,
+        CANONICAL_ROLES.COLLEGE_ADMIN,
+        CANONICAL_ROLES.TPO_PLACEMENT_OFFICER,
+      ].includes(canonicalRole)
+    ) {
+      try {
+        const tpoKpis = await getTpoDashboardAnalytics({}, req.user);
+        placementSummary = tpoKpis?.summary || tpoKpis || null;
+      } catch {
+        placementSummary = null;
+      }
+    }
 
     res.status(StatusCodes.OK).json({ transactions });
   } catch (error) {

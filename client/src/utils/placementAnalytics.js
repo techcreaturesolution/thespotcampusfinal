@@ -87,4 +87,5 @@ export const VERIFICATION_STATUS_OPTIONS = [
 export const EXPORT_FORMAT_OPTIONS = [
   { value: "csv", label: "CSV (.csv)" },
   { value: "xlsx", label: "Excel (.xlsx)" },
+  { value: "pdf", label: "PDF (.pdf)" },
 ];

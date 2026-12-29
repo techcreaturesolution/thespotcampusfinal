@@ -324,3 +324,34 @@ export async function getMentorshipAnalytics({ user }) {
     completedGoals,
   };
 }
+
+export async function getMentorWorkspace({ user }) {
+  const instituteId = resolveInstituteScope(user);
+  const userId = user?._id || user?.id;
+  const mentorProfile = await tbl_mentor_profile.findOne({ user_id: userId, institute_id: instituteId }).lean();
+  const alumniFilter = mentorProfile?.alumni_id ? { mentor_alumni_id: mentorProfile.alumni_id } : null;
+
+  const [requests, assignments, sessions, goals] = await Promise.all([
+    alumniFilter
+      ? tbl_alumni_mentorship.find({ institute_id: instituteId, ...alumniFilter }).sort({ createdAt: -1 }).lean()
+      : [],
+    mentorProfile?._id
+      ? tbl_mentorship_assignment.find({ institute_id: instituteId, mentor_id: mentorProfile._id }).sort({ createdAt: -1 }).lean()
+      : [],
+    mentorProfile?._id
+      ? tbl_mentorship_session.find({ institute_id: instituteId }).sort({ scheduled_at: 1 }).limit(50).lean()
+      : [],
+    mentorProfile?._id
+      ? tbl_mentorship_goal.find({ institute_id: instituteId }).sort({ createdAt: -1 }).limit(50).lean()
+      : [],
+  ]);
+
+  const assignmentIds = new Set(assignments.map((a) => String(a._id)));
+  return {
+    mentorProfile: mentorProfile || null,
+    requests,
+    assignments,
+    sessions: sessions.filter((s) => assignmentIds.has(String(s.assignment_id))),
+    goals: goals.filter((g) => assignmentIds.has(String(g.assignment_id))),
+  };
+}

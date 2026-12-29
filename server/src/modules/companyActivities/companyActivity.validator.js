@@ -1,4 +1,4 @@
-import { param, query } from "express-validator";
+import { body, param, query } from "express-validator";
 import { validateInput } from "../../middleware/validationMiddleware.js";
 import {
   COMPANY_ACTIVITY_CATEGORIES,
@@ -28,5 +28,19 @@ export const validateActivityListQuery = [
   query("from").optional({ checkFalsy: true }).isISO8601().withMessage("Invalid 'from' date"),
   query("to").optional({ checkFalsy: true }).isISO8601().withMessage("Invalid 'to' date"),
   query("search").optional({ checkFalsy: true }).isString().isLength({ max: 100 }),
+  validateInput,
+];
+
+export const validateCreateActivityBody = [
+  body("activity_type")
+    .trim()
+    .isIn(["CALL", "EMAIL", "MEETING", "FOLLOW_UP", "NOTE"])
+    .withMessage("activity_type must be CALL, EMAIL, MEETING, FOLLOW_UP, or NOTE"),
+  body("summary")
+    .trim()
+    .isLength({ min: 2, max: 1000 })
+    .withMessage("summary is required (2-1000 chars)"),
+  body("outcome").optional({ checkFalsy: true }).trim().isLength({ max: 500 }),
+  body("next_followup").optional({ checkFalsy: true }).isISO8601().withMessage("Invalid next_followup date"),
   validateInput,
 ];

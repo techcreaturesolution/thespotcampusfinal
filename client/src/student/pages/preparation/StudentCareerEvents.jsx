@@ -7,6 +7,19 @@ const StudentCareerEvents = () => {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [feedbackEventId, setFeedbackEventId] = useState(null);
+  const [feedbackForm, setFeedbackForm] = useState({ rating: 5, comments: "" });
+
+  const handleSubmitFeedback = async (eventId) => {
+    try {
+      await customFetch.post(`/career-events/${eventId}/feedback`, feedbackForm);
+      toast.success("Event feedback submitted");
+      setFeedbackEventId(null);
+      setFeedbackForm({ rating: 5, comments: "" });
+    } catch (err) {
+      toast.error(err?.response?.data?.msg || "Failed to submit feedback (ensure you are registered)");
+    }
+  };
 
   const loadEvents = async () => {
     setLoading(true);
@@ -94,7 +107,35 @@ const StudentCareerEvents = () => {
                 <button type="button" onClick={() => handleCancel(ev._id)} className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold">
                   Cancel
                 </button>
+                <button type="button" onClick={() => setFeedbackEventId(feedbackEventId === ev._id ? null : ev._id)} className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold">
+                  Feedback
+                </button>
               </div>
+              {feedbackEventId === ev._id && (
+                <div className="pt-2 space-y-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <label className="text-[11px] font-semibold">Rating (1-5):</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={feedbackForm.rating}
+                      onChange={(e) => setFeedbackForm((p) => ({ ...p, rating: Number(e.target.value) }))}
+                      className="w-16 rounded border border-slate-200 px-2 py-1"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Share your feedback..."
+                    value={feedbackForm.comments}
+                    onChange={(e) => setFeedbackForm((p) => ({ ...p, comments: e.target.value }))}
+                    className="w-full rounded border border-slate-200 px-2.5 py-1.5"
+                  />
+                  <button type="button" onClick={() => handleSubmitFeedback(ev._id)} className="px-3 py-1 rounded bg-emerald-600 text-white font-bold">
+                    Submit Feedback
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

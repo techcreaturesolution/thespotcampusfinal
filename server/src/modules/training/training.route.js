@@ -73,6 +73,7 @@ import {
   deleteTrainingProgramHandler,
   enrollStudentInBatchHandler,
   exportBatchAttendanceReportHandler,
+  generateSessionQrTokenHandler,
   getBatchAttendanceSummaryHandler,
   getBatchDashboardDetailsHandler,
   getEligibleStudentsForProgramHandler,
@@ -91,6 +92,7 @@ import {
   listAllTrainingBatchesHandler,
   listBatchSessionsHandler,
   listBatchStudentsHandler,
+  listBatchFeedbackHandler,
   listProgramBatchesHandler,
   listProgramMaterialsHandler,
   listProgramModulesHandler,
@@ -98,10 +100,12 @@ import {
   listTrainersHandler,
   listTrainingProgramsHandler,
   markSessionAttendanceHandler,
+  qrCheckInAttendanceHandler,
   removeStudentFromBatchHandler,
   requestAttendanceCorrectionHandler,
   reviewAttendanceCorrectionHandler,
   searchTrainersWithMatchHandler,
+  submitBatchFeedbackHandler,
   transferStudentBetweenBatchesHandler,
   updateAssignmentStatusHandler,
   updateTrainerAvailabilityHandler,
@@ -225,6 +229,16 @@ router
   .route("/sessions/:sessionId/attendance")
   .get(authorizePermissions(...MANAGER_ROLES), getSessionAttendanceRosterHandler)
   .post(authorizePermissions(...MANAGER_ROLES), markSessionAttendanceHandler);
+router
+  .route("/sessions/:sessionId/qr-token")
+  .post(authorizePermissions(...MANAGER_ROLES), generateSessionQrTokenHandler);
+router
+  .route("/attendance/qr-checkin")
+  .post(authorizePermissions("Student"), qrCheckInAttendanceHandler);
+router
+  .route("/batches/:batchId/feedback")
+  .get(authorizePermissions(...MANAGER_ROLES), listBatchFeedbackHandler)
+  .post(authorizePermissions("Student"), submitBatchFeedbackHandler);
 router
   .route("/attendance/:attendanceId/corrections")
   .post(authorizePermissions(...MANAGER_ROLES), requestAttendanceCorrectionHandler);

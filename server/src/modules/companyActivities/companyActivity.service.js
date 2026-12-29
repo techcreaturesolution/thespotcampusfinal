@@ -405,9 +405,37 @@ export const createCompanyActivityService = (deps = {}) => {
     };
   };
 
+  const createCompanyActivity = async (actor, companyId, payload = {}) => {
+    const access = await assertTimelineAccess(actor, companyId);
+    const now = new Date();
+    const doc = await AuditLog.create({
+      actor_id: actor?.userId || null,
+      actor_role: actor?.role || "TPO",
+      action: "MANUAL_CRM_ACTIVITY",
+      target_id: access.company._id,
+      target_model: "Company",
+      company_id: access.company._id,
+      institute_id: access.actorInstituteId || null,
+      event_category: COMPANY_ACTIVITY_CATEGORIES.COMPANY,
+      related_entity_type: "Company",
+      related_entity_id: access.company._id,
+      visibility: COMPANY_ACTIVITY_VISIBILITY.INSTITUTE_TIMELINE,
+      event_timestamp: now,
+      new_values: {
+        activity_type: String(payload.activity_type || "NOTE").toUpperCase(),
+        summary: String(payload.summary || "").trim(),
+        outcome: payload.outcome ? String(payload.outcome).trim() : "",
+        next_followup: payload.next_followup ? new Date(payload.next_followup).toISOString() : null,
+      },
+    });
+    const actorMap = await batchHydrateActors([doc]);
+    return toCompanyActivityDto(doc, actorMap);
+  };
+
   return {
     getActivityMeta,
     listCompanyActivities,
+    createCompanyActivity,
   };
 };
 

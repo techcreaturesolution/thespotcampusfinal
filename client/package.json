@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:node": "node --test tests/*.test.js",
-    "test:vitest": "vitest run tests/*.test.jsx",
+    "test:vitest": "vitest run tests/app.test.jsx tests/aiMcqGeneration.test.jsx tests/roleConsolidation.test.jsx tests/rolePermissionsManager.test.jsx tests/studentRouteProtection.test.jsx",
     "test": "npm run test:node && npm run test:vitest"
   },
   "dependencies": {

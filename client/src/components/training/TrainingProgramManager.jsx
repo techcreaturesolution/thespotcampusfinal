@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiBookOpen, FiCalendar, FiLayers, FiPlus, FiUsers } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 import TrainerManagementPanel from "./TrainerManagementPanel";
 import BatchManagementPanel from "./BatchManagementPanel";
 import TrainingAttendancePanel from "./TrainingAttendancePanel";
@@ -30,7 +31,7 @@ const EMPTY_PROGRAM = {
 };
 
 const TrainingProgramManager = ({ userRole = "TPO" }) => {
-  const isCoordinator = ["Admin", "TPO", "College"].includes(userRole);
+  const isCoordinator = hasAllowedRole(userRole, ["Admin", "TPO", "College", "Academic & Training Coordinator"]);
   const [mainTab, setMainTab] = useState("programs");
   const [stats, setStats] = useState(null);
   const [programs, setPrograms] = useState([]);

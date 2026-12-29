@@ -9,9 +9,11 @@ import tbl_tpo from "../modules/tpo/tpo.model.js";
 import tbl_branch from "../modules/branch/branch.model.js";
 import tbl_exam from "../modules/exam/exam.model.js";
 import tbl_interview from "../modules/interview/interview.model.js";
+import tbl_placement_drive from "../modules/placementDrive/placementDrive.model.js";
 import tbl_audit_log from "../modules/audit/auditLog.model.js";
 import { recordAuditLog } from "../modules/audit/audit.service.js";
 import { hashPassword } from "../utils/passwordUtils.js";
+import { sendEmail } from "../utils/sendEmail.js";
 import { BadRequestError, NotFoundError, UnauthorizedError } from "../errors/customErrors.js";
 import {
   ALL_PERMISSION_LIST,
@@ -321,12 +323,41 @@ export async function createRbacUserHandler(req, res, maybeModels) {
     models.AuditLog,
   );
 
+  let emailSent = false;
+  if (mode === "DIRECT_PASSWORD") {
+    const signInUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/sign-in`;
+    const subject = `Your ${canonicalRole} Account Credentials - The Spot Campus`;
+    const text = `Hello ${created.full_name},\n\nAn account has been created for you on The Spot Campus as ${canonicalRole}.\n\nLogin ID (Email): ${normalizedEmail}\nPassword: ${password}\n\nSign in here: ${signInUrl}\n\nPlease change your password after logging in.`;
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
+        <h2 style="color: #3730a3; margin: 0 0 8px 0;">The Spot Campus</h2>
+        <p style="color: #334155; font-size: 14px;">Hello <strong>${created.full_name}</strong>,</p>
+        <p style="color: #334155; font-size: 14px;">Your <strong>${canonicalRole}</strong> account has been created. Use the credentials below to log in:</p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin: 16px 0; font-size: 14px;">
+          <div><strong>Login ID (Email):</strong> ${normalizedEmail}</div>
+          <div style="margin-top: 6px;"><strong>Password:</strong> ${password}</div>
+        </div>
+        <a href="${signInUrl}" style="display: inline-block; background: #3730a3; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; font-size: 14px;">Sign In to Portal</a>
+        <p style="color: #64748b; font-size: 12px; margin-top: 16px;">For security, please update your password after your first login.</p>
+      </div>
+    `;
+    try {
+      await sendEmail({ to: normalizedEmail, subject, text, html });
+      emailSent = true;
+    } catch (err) {
+      console.warn("Failed to send RBAC credentials email:", err?.message || err);
+    }
+  }
+
   const responseBody = {
     msg:
       mode === "INVITATION"
         ? "User provisioned and invitation generated"
-        : "User created with canonical role",
+        : emailSent
+          ? "User created and credentials emailed"
+          : "User created with canonical role",
     user: sanitizeUserResponse(created),
+    ...(mode === "DIRECT_PASSWORD" ? { emailSent } : {}),
   };
 
   if (mode === "INVITATION") {
@@ -714,19 +745,56 @@ export async function getScopedMentorStudentHandler(req, res) {
 
 export async function getDepartmentCoordinatorOverviewHandler(req, res) {
   const scope = req.user.scope || {};
+  const perms = new Set(req.user.permissions || []);
   const studentFilter = {};
   if (scope.collegeId) studentFilter.college_id = scope.collegeId;
   if (Array.isArray(scope.departmentIds) && scope.departmentIds.length > 0) {
     studentFilter.branch_id = { $in: scope.departmentIds };
   }
 
-  const studentCount = await tbl_student.countDocuments(studentFilter);
+  const [studentCount, verifiedCount] = await Promise.all([
+    tbl_student.countDocuments(studentFilter),
+    tbl_student.countDocuments({ ...studentFilter, isVerifiedByTPO: true }),
+  ]);
+
+  let students = [];
+  if (
+    perms.has(PERMISSIONS.DEPARTMENT_STUDENT_VIEW) ||
+    perms.has(PERMISSIONS.DEPARTMENT_ELIGIBILITY_VIEW) ||
+    perms.has(PERMISSIONS.DEPARTMENT_REPORT_VIEW)
+  ) {
+    students = await tbl_student
+      .find(studentFilter)
+      .select("student_name student_email cgpa isVerifiedByTPO branch_id degree_id")
+      .populate("branch_id", "branch_name branch_code")
+      .populate("degree_id", "degree_name degree_code")
+      .sort({ student_name: 1 })
+      .limit(200)
+      .lean();
+  }
+
+  let drives = [];
+  if (perms.has(PERMISSIONS.DEPARTMENT_DRIVE_COORDINATE) && scope.collegeId) {
+    drives = await tbl_placement_drive
+      .find({ institute_id: scope.collegeId })
+      .select("title status mode start_date company_id")
+      .populate("company_id", "company_name")
+      .sort({ start_date: -1 })
+      .limit(50)
+      .lean();
+  }
+
   return res.status(StatusCodes.OK).json({
     role: CANONICAL_ROLES.DEPARTMENT_PLACEMENT_COORDINATOR,
     permissions: req.user.permissions || [],
     scope,
     metrics: {
       scopedStudents: studentCount,
+      verifiedStudents: verifiedCount,
+      activeDrives: drives.filter((d) => ["PUBLISHED", "ONGOING", "Scheduled"].includes(String(d.status))).length,
+      totalDrives: drives.length,
     },
+    students,
+    drives,
   });
 }

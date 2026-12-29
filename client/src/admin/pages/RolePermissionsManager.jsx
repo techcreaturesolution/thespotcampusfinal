@@ -15,7 +15,7 @@ const EMPTY_FORM = {
   email: "",
   phone: "",
   role: "",
-  provisioning_mode: "INVITATION",
+  provisioning_mode: "DIRECT_PASSWORD",
   password: "",
   university_id: "",
   college_id: "",
@@ -738,7 +738,7 @@ export default function RolePermissionsManager() {
                         checked={form.provisioning_mode === "INVITATION"}
                         onChange={() => setForm((p) => ({ ...p, provisioning_mode: "INVITATION", password: "" }))}
                       />
-                      <span>Send Invitation Setup Link (Recommended)</span>
+                      <span>Send Invitation Setup Link</span>
                     </label>
                     <label className="flex items-center gap-2">
                       <input
@@ -746,7 +746,7 @@ export default function RolePermissionsManager() {
                         checked={form.provisioning_mode === "DIRECT_PASSWORD"}
                         onChange={() => setForm((p) => ({ ...p, provisioning_mode: "DIRECT_PASSWORD" }))}
                       />
-                      <span>Set Initial Password</span>
+                      <span>Set Initial Password &amp; Email Credentials (Recommended)</span>
                     </label>
                   </div>
                   {form.provisioning_mode === "DIRECT_PASSWORD" && (

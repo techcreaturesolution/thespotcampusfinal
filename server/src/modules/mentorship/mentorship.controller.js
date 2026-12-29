@@ -2,6 +2,7 @@ import {
   assignMentor,
   createGoal,
   createMentorshipRequest,
+  getMentorWorkspace,
   getMentorshipAnalytics,
   getSessionDetails,
   listMentors,
@@ -105,6 +106,15 @@ export async function submitFeedbackHandler(req, res) {
 export async function getAnalyticsHandler(req, res) {
   try {
     const data = await getMentorshipAnalytics({ user: req.user });
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return handleError(res, err);
+  }
+}
+
+export async function getMentorWorkspaceHandler(req, res) {
+  try {
+    const data = await getMentorWorkspace({ user: req.user });
     return res.status(200).json({ success: true, data });
   } catch (err) {
     return handleError(res, err);

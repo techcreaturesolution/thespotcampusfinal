@@ -14,7 +14,79 @@ import { getEligibleVsPlacedReport } from "./eligibleVsPlaced.service.js";
 import { getPlacementTrends } from "./placementTrends.service.js";
 import { getInstitutionalDashboardAnalytics } from "./institutionalDashboard.service.js";
 
-export const SUPPORTED_EXPORT_FORMATS = Object.freeze(["csv", "xlsx"]);
+export const SUPPORTED_EXPORT_FORMATS = Object.freeze(["csv", "xlsx", "pdf"]);
+
+function escapePdfText(text) {
+  return String(text ?? "")
+    .replace(/[^\x20-\x7E]/g, " ")
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)");
+}
+
+function buildSimplePdfBuffer({ title, generatedAt, filterMeta = [], headers = [], rows = [] }) {
+  const lines = [
+    String(title || "Analytics Report"),
+    `Generated At: ${generatedAt}`,
+    ...filterMeta.filter(([, v]) => v && v !== "All").map(([k, v]) => `${k}: ${v}`),
+    "------------------------------------------------------------",
+    headers.join(" | "),
+    "------------------------------------------------------------",
+    ...(rows.length === 0
+      ? ["No data available for the selected filters."]
+      : rows.slice(0, 60).map((r) => r.map((c) => sanitizeSpreadsheetCell(c)).join(" | "))),
+  ];
+
+  const pageSize = 42;
+  const pages = [];
+  for (let i = 0; i < lines.length; i += pageSize) {
+    pages.push(lines.slice(i, i + pageSize));
+  }
+  if (pages.length === 0) pages.push([title || "Report"]);
+
+  const objects = [];
+  const addObj = (body) => {
+    objects.push(body);
+    return objects.length;
+  };
+
+  const catalogId = addObj("");
+  const pagesId = addObj("");
+  const fontId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const pageIds = [];
+
+  for (const pageLines of pages) {
+    const contentLines = ["BT", "/F1 9 Tf", "40 760 Td", "14 TL"];
+    pageLines.forEach((line, idx) => {
+      const safe = escapePdfText(line.slice(0, 105));
+      contentLines.push(idx === 0 ? `(${safe}) Tj` : `T* (${safe}) Tj`);
+    });
+    contentLines.push("ET");
+    const streamStr = contentLines.join("\n");
+    const streamId = addObj(`<< /Length ${Buffer.byteLength(streamStr, "utf8")} >>\nstream\n${streamStr}\nendstream`);
+    const pageId = addObj(
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${streamId} 0 R >>`,
+    );
+    pageIds.push(pageId);
+  }
+
+  objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+  objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
+
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(Buffer.byteLength(pdf, "utf8"));
+    pdf += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf, "utf8");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objects.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf, "utf8");
+}
 
 const FORMULA_INJECTION_RE = /^[=+\-@\t\r]/;
 
@@ -574,6 +646,22 @@ export async function generateAnalyticsExport(query = {}, actor = {}) {
       format: "xlsx",
       contentType:
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      filename,
+      body: buffer,
+    };
+  }
+
+  if (format === "pdf") {
+    const buffer = buildSimplePdfBuffer({
+      title: definition.title,
+      generatedAt,
+      filterMeta,
+      headers,
+      rows,
+    });
+    return {
+      format: "pdf",
+      contentType: "application/pdf",
       filename,
       body: buffer,
     };

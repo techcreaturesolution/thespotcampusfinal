@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import {
   FiClock,
   FiBriefcase,
@@ -9,6 +10,7 @@ import {
   FiSearch,
   FiAlertCircle,
   FiRefreshCw,
+  FiPlus,
 } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 import Loading from "./Loading";
@@ -40,6 +42,36 @@ const CompanyActivityTimeline = ({
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [showLogForm, setShowLogForm] = useState(false);
+  const [logSaving, setLogSaving] = useState(false);
+  const [logForm, setLogForm] = useState({
+    activity_type: "CALL",
+    summary: "",
+    outcome: "",
+    next_followup: "",
+  });
+
+  const handleLogActivity = async (e) => {
+    e.preventDefault();
+    if (!companyId || !logForm.summary.trim()) return;
+    setLogSaving(true);
+    try {
+      await customFetch.post(`/companies/${companyId}/activities`, {
+        activity_type: logForm.activity_type,
+        summary: logForm.summary.trim(),
+        outcome: logForm.outcome.trim() || undefined,
+        next_followup: logForm.next_followup ? new Date(logForm.next_followup).toISOString() : undefined,
+      });
+      toast.success("Activity logged");
+      setLogForm({ activity_type: "CALL", summary: "", outcome: "", next_followup: "" });
+      setShowLogForm(false);
+      fetchTimeline({ cursor: null, append: false });
+    } catch (err) {
+      toast.error(err?.response?.data?.msg || err?.response?.data?.message || "Failed to log activity");
+    } finally {
+      setLogSaving(false);
+    }
+  };
 
   const fetchTimeline = useCallback(
     async ({ cursor = null, append = false } = {}) => {
@@ -88,14 +120,69 @@ const CompanyActivityTimeline = ({
             Chronological history of company profile updates, contacts, recruiters, invitations, and primary ownership.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => fetchTimeline({ cursor: null, append: false })}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 self-start sm:self-auto"
-        >
-          <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setShowLogForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#3730a3] text-xs font-bold text-white hover:bg-indigo-800"
+          >
+            <FiPlus className="w-3.5 h-3.5" /> Log Activity
+          </button>
+          <button
+            type="button"
+            onClick={() => fetchTimeline({ cursor: null, append: false })}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <FiRefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
+        </div>
       </div>
+
+      {showLogForm && (
+        <form onSubmit={handleLogActivity} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-indigo-50/50 p-3 rounded-xl border border-indigo-200">
+          <div className="sm:col-span-3">
+            <select
+              value={logForm.activity_type}
+              onChange={(e) => setLogForm((p) => ({ ...p, activity_type: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+            >
+              <option value="CALL">Phone Call</option>
+              <option value="EMAIL">Email</option>
+              <option value="MEETING">Meeting</option>
+              <option value="FOLLOW_UP">Follow-up</option>
+              <option value="NOTE">Note</option>
+            </select>
+          </div>
+          <div className="sm:col-span-4">
+            <input
+              type="text"
+              required
+              placeholder="Activity summary..."
+              value={logForm.summary}
+              onChange={(e) => setLogForm((p) => ({ ...p, summary: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <input
+              type="text"
+              placeholder="Outcome (optional)"
+              value={logForm.outcome}
+              onChange={(e) => setLogForm((p) => ({ ...p, outcome: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+            />
+          </div>
+          <div className="sm:col-span-2 flex justify-end">
+            <button
+              type="submit"
+              disabled={logSaving}
+              className="w-full px-3 py-1.5 rounded-lg bg-[#3730a3] text-xs font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+            >
+              {logSaving ? "Saving..." : "Save"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-50/70 p-3 rounded-xl border border-slate-200/80">

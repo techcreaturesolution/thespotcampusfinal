@@ -174,6 +174,7 @@ export async function launchUnifiedAssessment(
       };
     } else {
       const qs = await resolveQuery(Question.find({ _id: { $in: mockTest.questions || [] } }));
+      const durationMs = (mockTest.duration_minutes || 30) * 60 * 1000;
       const attempt = await TestAttempt.create({
         student_id: studentId,
         test_type: "mock_test",
@@ -182,6 +183,7 @@ export async function launchUnifiedAssessment(
         max_score: qs.length * (mockTest.marks_per_question || 1),
         answers: qs.map((q) => ({ question_id: q._id, selected_option: -1 })),
         started_at: now,
+        expires_at: new Date(now.getTime() + durationMs),
       });
       launchResult = {
         attempt,
@@ -217,6 +219,7 @@ export async function launchUnifiedAssessment(
     const mockTest = await MockTest.findById(mockTestId);
     if (!mockTest) throw httpError(404, "Linked mock test not found");
     const qs = await resolveQuery(Question.find({ _id: { $in: mockTest.questions || [] } }));
+    const durationMs = (mockTest.duration_minutes || 30) * 60 * 1000;
     const attempt = await TestAttempt.create({
       student_id: studentId,
       test_type: "mock_test",
@@ -225,6 +228,7 @@ export async function launchUnifiedAssessment(
       max_score: assignment.total_marks || qs.length,
       answers: qs.map((q) => ({ question_id: q._id, selected_option: -1 })),
       started_at: now,
+      expires_at: new Date(now.getTime() + durationMs),
     });
     launchResult = {
       attempt,

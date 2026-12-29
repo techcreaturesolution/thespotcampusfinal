@@ -56,6 +56,9 @@ export default function NotificationsPage() {
     in_app_enabled: true,
     email_enabled: true,
     push_enabled: true,
+    sms_enabled: false,
+    whatsapp_enabled: false,
+    phone_number: "",
     reminders_enabled: true,
   });
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -108,6 +111,9 @@ export default function NotificationsPage() {
           in_app_enabled: data.preferences.in_app_enabled ?? true,
           email_enabled: data.preferences.email_enabled ?? true,
           push_enabled: data.preferences.push_enabled ?? true,
+          sms_enabled: data.preferences.sms_enabled ?? false,
+          whatsapp_enabled: data.preferences.whatsapp_enabled ?? false,
+          phone_number: data.preferences.phone_number ?? "",
           reminders_enabled: data.preferences.reminders_enabled ?? true,
         }));
       }
@@ -161,11 +167,7 @@ export default function NotificationsPage() {
     e.preventDefault();
     setSavingPrefs(true);
     try {
-      const { data } = await customFetch.patch("/notifications/preferences", {
-        ...prefs,
-        sms_enabled: false,
-        whatsapp_enabled: false,
-      });
+      const { data } = await customFetch.patch("/notifications/preferences", prefs);
       if (data?.preferences) {
         setPrefs((prev) => ({ ...prev, ...data.preferences }));
       }
@@ -471,6 +473,8 @@ export default function NotificationsPage() {
               { key: "in_app_enabled", label: "In-App Notification Center", icon: FiBell },
               { key: "push_enabled", label: "Live Push Alerts (Web & Socket)", icon: FiZap },
               { key: "email_enabled", label: "Email Notifications", icon: FiMail },
+              { key: "sms_enabled", label: "SMS Notifications", icon: FiMail },
+              { key: "whatsapp_enabled", label: "WhatsApp Notifications", icon: FiMail },
               { key: "reminders_enabled", label: "Deadline & Drive Reminders", icon: FiClock },
             ].map((item) => {
               const Icon = item.icon;
@@ -605,7 +609,7 @@ export default function NotificationsPage() {
             <div>
               <label className="block font-bold text-slate-700 mb-1">Channels</label>
               <div className="flex flex-wrap gap-2">
-                {["IN_APP", "PUSH", "EMAIL"].map((ch) => (
+                {["IN_APP", "PUSH", "EMAIL", "SMS", "WHATSAPP"].map((ch) => (
                   <button
                     key={ch}
                     type="button"

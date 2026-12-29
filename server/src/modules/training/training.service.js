@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import mongoose from "mongoose";
 import { dispatchTrainingNotification } from "./trainingNotification.service.js";
 import tbl_training_program, {
@@ -19,6 +20,7 @@ import tbl_training_program, {
   tbl_training_attendance,
   tbl_training_batch,
   tbl_training_enrollment,
+  tbl_training_feedback,
   tbl_training_material,
   tbl_training_module,
   tbl_training_session,
@@ -2609,4 +2611,140 @@ export async function exportBatchAttendanceReport(batchId, query = {}, actor = {
     return { format: "csv", total_rows: student_summaries.length, csv: lines.join("\n") };
   }
   return { format: "json", total_rows: student_summaries.length, rows: student_summaries };
+}
+
+function getQrSigningSecret() {
+  return process.env.JWT_SECRET || "thespotcampus-training-qr-secret";
+}
+
+export async function generateSessionQrToken(sessionId, payload = {}, actor = {}) {
+  const session = await tbl_training_session.findById(sessionId).lean();
+  if (!session || session.is_deleted) {
+    const err = new Error("Training session not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  const ttlMinutes = Math.min(180, Math.max(5, Number(payload.ttl_minutes) || 30));
+  const expiresAt = Date.now() + ttlMinutes * 60 * 1000;
+  const body = Buffer.from(
+    JSON.stringify({
+      session_id: String(session._id),
+      batch_id: String(session.batch_id),
+      program_id: String(session.program_id),
+      institute_id: session.institute_id ? String(session.institute_id) : null,
+      exp: expiresAt,
+      issued_by: actor?.userId ? String(actor.userId) : null,
+    }),
+    "utf8",
+  ).toString("base64url");
+  const sig = crypto.createHmac("sha256", getQrSigningSecret()).update(body).digest("base64url");
+  return {
+    qr_token: `${body}.${sig}`,
+    expires_at: new Date(expiresAt).toISOString(),
+    ttl_minutes: ttlMinutes,
+    session_id: String(session._id),
+  };
+}
+
+export async function qrCheckInAttendance(payload = {}, actor = {}) {
+  const token = String(payload.qr_token || "").trim();
+  const [body, sig] = token.split(".");
+  if (!body || !sig) {
+    const err = new Error("Invalid QR attendance token");
+    err.statusCode = 400;
+    throw err;
+  }
+  const expectedSig = crypto.createHmac("sha256", getQrSigningSecret()).update(body).digest("base64url");
+  if (sig !== expectedSig) {
+    const err = new Error("Invalid QR attendance signature");
+    err.statusCode = 403;
+    throw err;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  } catch {
+    const err = new Error("Malformed QR attendance token");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!parsed?.exp || Date.now() > Number(parsed.exp)) {
+    const err = new Error("QR attendance token has expired");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const studentId = actor?.userId;
+  const enrolled = await tbl_training_enrollment.findOne({
+    batch_id: parsed.batch_id,
+    student_id: studentId,
+    status: { $in: ["ENROLLED", "ACTIVE", "COMPLETED"] },
+  }).lean();
+  if (!enrolled) {
+    const err = new Error("You are not enrolled in this training batch");
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const record = await tbl_training_attendance.findOneAndUpdate(
+    { session_id: parsed.session_id, student_id: studentId },
+    {
+      $set: {
+        program_id: parsed.program_id,
+        batch_id: parsed.batch_id,
+        institute_id: parsed.institute_id || enrolled.institute_id || null,
+        status: "PRESENT",
+        attendance_date: new Date(),
+        check_in_time: new Date().toISOString().slice(11, 16),
+        remarks: "QR Check-In",
+      },
+    },
+    { upsert: true, new: true },
+  );
+
+  return { attendance: record };
+}
+
+export async function submitBatchFeedback(batchId, payload = {}, actor = {}) {
+  const batch = await tbl_training_batch.findById(batchId).lean();
+  if (!batch || batch.is_deleted) {
+    const err = new Error("Training batch not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  const studentId = actor?.userId;
+  const enrolled = await tbl_training_enrollment.findOne({
+    batch_id: batch._id,
+    student_id: studentId,
+  }).lean();
+  if (!enrolled) {
+    const err = new Error("Only enrolled students can submit batch feedback");
+    err.statusCode = 403;
+    throw err;
+  }
+  const trainerRating = Math.min(5, Math.max(1, Number(payload.trainer_rating) || 5));
+  const contentRating = Math.min(5, Math.max(1, Number(payload.content_rating) || 5));
+  const doc = await tbl_training_feedback.findOneAndUpdate(
+    { batch_id: batch._id, student_id: studentId },
+    {
+      $set: {
+        program_id: batch.program_id,
+        institute_id: batch.institute_id || null,
+        trainer_rating: trainerRating,
+        content_rating: contentRating,
+        feedback: String(payload.feedback || "").trim().slice(0, 2000),
+        submitted_at: new Date(),
+      },
+    },
+    { upsert: true, new: true },
+  );
+  return { feedback: doc };
+}
+
+export async function listBatchFeedback(batchId) {
+  const items = await tbl_training_feedback.find({ batch_id: batchId }).sort({ submitted_at: -1 }).lean();
+  const count = items.length;
+  const avgTrainer = count ? Number((items.reduce((s, i) => s + (i.trainer_rating || 0), 0) / count).toFixed(2)) : 0;
+  const avgContent = count ? Number((items.reduce((s, i) => s + (i.content_rating || 0), 0) / count).toFixed(2)) : 0;
+  return { feedback: items, summary: { count, avg_trainer_rating: avgTrainer, avg_content_rating: avgContent } };
 }

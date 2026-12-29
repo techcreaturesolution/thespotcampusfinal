@@ -13,7 +13,7 @@ const IconButton = ({ onClick, children, variant = "neutral", title, disabled })
     onClick={onClick}
     title={title}
     disabled={disabled}
-    className={`p-0 transition-colors disabled:opacity-40 ${variants[variant] || variants.neutral}`}
+    className={`group p-0 transition-colors disabled:opacity-40 ${variants[variant] || variants.neutral}`}
   >
     {children}
   </button>

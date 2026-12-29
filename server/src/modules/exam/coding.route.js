@@ -24,7 +24,7 @@ import {
 } from "./coding.controller.js";
 
 const router = Router();
-const MANAGER_ROLES = ["Admin", "TPO", "College", "Company", "Recruiter"];
+const MANAGER_ROLES = ["Admin", "TPO", "College", "Company", "Recruiter", "Academic & Training Coordinator"];
 
 // Manager / TPO / Recruiter routes
 router.route("/").post(authorizePermissions(...MANAGER_ROLES), createCodingRoundHandler);

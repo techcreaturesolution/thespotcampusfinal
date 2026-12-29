@@ -244,6 +244,70 @@ export function evaluateStudentAgainstPolicy(policy, studentEvidence = {}) {
     }
   }
 
+  if (rules.max_historical_backlogs !== null && rules.max_historical_backlogs !== undefined) {
+    if (studentEvidence.historical_backlogs !== null && studentEvidence.historical_backlogs !== undefined) {
+      const passed = Number(studentEvidence.historical_backlogs) <= Number(rules.max_historical_backlogs);
+      criteriaResults.push({
+        criterion: "max_historical_backlogs",
+        status: passed ? "ELIGIBLE" : "INELIGIBLE",
+        required: rules.max_historical_backlogs,
+        actual: studentEvidence.historical_backlogs,
+      });
+    }
+  }
+
+  if (rules.min_attendance !== null && rules.min_attendance !== undefined) {
+    if (studentEvidence.attendance_percentage !== null && studentEvidence.attendance_percentage !== undefined) {
+      const passed = Number(studentEvidence.attendance_percentage) >= Number(rules.min_attendance);
+      criteriaResults.push({
+        criterion: "min_attendance",
+        status: passed ? "ELIGIBLE" : "INELIGIBLE",
+        required: rules.min_attendance,
+        actual: studentEvidence.attendance_percentage,
+      });
+    }
+  }
+
+  if (Array.isArray(rules.required_skills) && rules.required_skills.length > 0 && Array.isArray(studentEvidence.skills)) {
+    const owned = new Set(studentEvidence.skills.map((s) => String(s).toLowerCase()));
+    const missing = rules.required_skills.filter((reqSkill) => !owned.has(String(reqSkill).toLowerCase()));
+    criteriaResults.push({
+      criterion: "required_skills",
+      status: missing.length === 0 ? "ELIGIBLE" : "INELIGIBLE",
+      required: rules.required_skills,
+      actual: studentEvidence.skills,
+    });
+  }
+
+  const restrictions = policy?.restrictions || {};
+  if (
+    restrictions.max_applications_per_student !== null &&
+    restrictions.max_applications_per_student !== undefined &&
+    studentEvidence.active_applications_count !== undefined
+  ) {
+    const passed = Number(studentEvidence.active_applications_count) < Number(restrictions.max_applications_per_student);
+    criteriaResults.push({
+      criterion: "max_applications_per_student",
+      status: passed ? "ELIGIBLE" : "INELIGIBLE",
+      required: `< ${restrictions.max_applications_per_student}`,
+      actual: studentEvidence.active_applications_count,
+    });
+  }
+
+  if (
+    restrictions.max_offers_allowed !== null &&
+    restrictions.max_offers_allowed !== undefined &&
+    studentEvidence.offers_count !== undefined
+  ) {
+    const passed = Number(studentEvidence.offers_count) < Number(restrictions.max_offers_allowed);
+    criteriaResults.push({
+      criterion: "max_offers_allowed",
+      status: passed ? "ELIGIBLE" : "INELIGIBLE",
+      required: `< ${restrictions.max_offers_allowed}`,
+      actual: studentEvidence.offers_count,
+    });
+  }
+
   const hasIneligible = criteriaResults.some((c) => c.status === "INELIGIBLE");
   const hasEligible = criteriaResults.some((c) => c.status === "ELIGIBLE");
   const hasPending = missingEvidence.length > 0;

@@ -147,60 +147,18 @@ const DashboardLayout = () => {
         { path: "/dashboard/admin/audit-logs", icon: <FiShield />, label: "Audit Logs" },
         { path: "/dashboard/settings", icon: <FiCpu />, label: "Settings" },
         ];
-      case "Recruiter / Company HR": {
-        if (role === "Company") {
-          return [...base,
-          { path: "/dashboard/company/manage-job", icon: <FiBriefcase />, label: "Jobs & Recruitment" },
-          { path: "/dashboard/company/applicants", icon: <FiUsers />, label: "Applicants" },
-          { path: "/dashboard/offers", icon: <FiAward />, label: "Offers" },
-          { path: "/dashboard/joining-status", icon: <FiCheckSquare />, label: "Joining Status" },
-          { path: "/dashboard/placements", icon: <FiAward />, label: "Placements" },
-          { path: "/dashboard/company/company-interviews", icon: <FiVideo />, label: "Interviews" },
-          { path: "/dashboard/company/contacts", icon: <FiUsers />, label: "Contacts" },
-          { path: "/dashboard/company/activity", icon: <FiClock />, label: "Activity Timeline" },
-          { path: "/dashboard/company/reminders", icon: <FiBell />, label: "Reminders" },
-          { path: "/dashboard/company/recruiters", icon: <FiUser />, label: "Recruiters & Team" },
-          { path: "/dashboard/company/hiring-history", icon: <FiAward />, label: "Hiring History" },
-          { path: "/dashboard/recruiter/portal", icon: <FiLayers />, label: "Recruiter Portal" },
-          { path: "/dashboard/recruiter/multi-institution", icon: <FiGrid />, label: "Multi-Institution Campaigns" },
-          { path: "/dashboard/calendar-integrations", icon: <FiCalendar />, label: "Calendar Sync" },
-          { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
-          ];
-        }
-        const activeMem =
-          recruiterMemberships.find((m) => String(m.company_id) === String(activeCompanyId)) ||
-          recruiterMemberships[0];
-        const perms = new Set(activeMem?.permissions || []);
-        const recruiterItems = [...base];
-        if (perms.has("VIEW_COMPANY_RECRUITMENT") || perms.has("CREATE_JOBS") || perms.has("EDIT_JOBS")) {
-          recruiterItems.push({ path: "/dashboard/company/manage-job", icon: <FiBriefcase />, label: "Jobs & Recruitment" });
-        }
-        if (perms.has("VIEW_CANDIDATES") || perms.has("MANAGE_APPLICATIONS")) {
-          recruiterItems.push({ path: "/dashboard/company/applicants", icon: <FiUsers />, label: "Applicants" });
-        }
-        if (perms.has("MANAGE_APPLICATIONS") || perms.has("VIEW_CANDIDATES") || perms.has("VIEW_COMPANY_RECRUITMENT")) {
-          recruiterItems.push({ path: "/dashboard/offers", icon: <FiAward />, label: "Offers" });
-          recruiterItems.push({ path: "/dashboard/joining-status", icon: <FiCheckSquare />, label: "Joining Status" });
-          recruiterItems.push({ path: "/dashboard/placements", icon: <FiAward />, label: "Placements" });
-        }
-        if (perms.has("SCHEDULE_INTERVIEWS") || perms.has("VIEW_COMPANY_RECRUITMENT")) {
-          recruiterItems.push({ path: "/dashboard/company/company-interviews", icon: <FiVideo />, label: "Interviews" });
-        }
-        if (perms.has("MANAGE_RECRUITERS") || perms.has("VIEW_COMPANY_RECRUITMENT")) {
-          recruiterItems.push({ path: "/dashboard/company/recruiters", icon: <FiUser />, label: "Recruiters & Team" });
-        }
-        if (perms.has("VIEW_COMPANY_RECRUITMENT")) {
-          recruiterItems.push({ path: "/dashboard/company/contacts", icon: <FiUsers />, label: "Contacts" });
-          recruiterItems.push({ path: "/dashboard/company/activity", icon: <FiClock />, label: "Activity Timeline" });
-          recruiterItems.push({ path: "/dashboard/company/reminders", icon: <FiBell />, label: "Reminders" });
-          recruiterItems.push({ path: "/dashboard/company/hiring-history", icon: <FiAward />, label: "Hiring History" });
-        }
-        recruiterItems.push({ path: "/dashboard/recruiter/portal", icon: <FiLayers />, label: "Recruiter Portal" });
-        recruiterItems.push({ path: "/dashboard/recruiter/multi-institution", icon: <FiGrid />, label: "Multi-Institution Campaigns" });
-        recruiterItems.push({ path: "/dashboard/calendar-integrations", icon: <FiCalendar />, label: "Calendar Sync" });
-        recruiterItems.push({ path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" });
-        return recruiterItems;
-      }
+      case "Recruiter / Company HR":
+        return [...base,
+        { path: "/dashboard/company/manage-job", icon: <FiBriefcase />, label: "Jobs & Recruitment" },
+        { path: "/dashboard/company/applicants", icon: <FiUsers />, label: "Applicants" },
+        { path: "/dashboard/offers", icon: <FiAward />, label: "Offers" },
+        { path: "/dashboard/joining-status", icon: <FiCheckSquare />, label: "Joining Status" },
+        { path: "/dashboard/placements", icon: <FiAward />, label: "Placements" },
+        { path: "/dashboard/company/company-interviews", icon: <FiVideo />, label: "Interviews" },
+        { path: "/dashboard/recruiter/multi-institution", icon: <FiGrid />, label: "Multi-Institution Campaigns" },
+        { path: "/dashboard/career-calendar", icon: <FiCalendar />, label: "Career Calendar" },
+        { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
+        ];
       case "Student":
         return [...base,
         { path: "/dashboard/student/job-finder", icon: <FiSearch />, label: "Job Finder (Market)" },
@@ -208,7 +166,6 @@ const DashboardLayout = () => {
         { path: "/dashboard/student/placement-drives", icon: <FiCalendar />, label: "Placement Drives" },
         { path: "/dashboard/student/apply-list", icon: <FiFileText />, label: "My Applications" },
         { path: "/dashboard/student/offers", icon: <FiAward />, label: "My Offers" },
-        { path: "/dashboard/student/offers-portfolio", icon: <FiAward />, label: "Offers Portfolio" },
         { path: "/dashboard/student/joining", icon: <FiCheckSquare />, label: "Joining Status" },
         { path: "/dashboard/student/placement", icon: <FiAward />, label: "My Placement" },
         {
@@ -237,8 +194,6 @@ const DashboardLayout = () => {
             { path: "/dashboard/student/mock-interview", label: "AI Mock Interview" },
             { path: "/dashboard/student/career-recommendations", label: "Recommendations" },
             { path: "/dashboard/student/performance-insights", label: "Performance Insights" },
-            { path: "/dashboard/student/ai-usage", label: "AI Usage" },
-            { path: "/dashboard/student/ai-history", label: "AI History" },
           ],
         },
         {
@@ -251,8 +206,8 @@ const DashboardLayout = () => {
             { path: "/dashboard/student/certifications", label: "Certifications" },
             { path: "/dashboard/student/internships", label: "Internships" },
             { path: "/dashboard/student/resume-versions", label: "Resume Versions" },
-            { path: "/dashboard/student/documents", label: "Resume Files" },
-            { path: "/dashboard/student/document-management", label: "DMS Document Vault" },
+            { path: "/dashboard/student/documents", label: "My Resumes" },
+            { path: "/dashboard/student/document-management", label: "Verification Vault" },
           ],
         },
         { path: "/dashboard/student/ai-cv-builder", icon: <FiFileText />, label: "AI CV Builder" },
@@ -277,24 +232,20 @@ const DashboardLayout = () => {
         { path: "/dashboard/placement-policy", icon: <FiShield />, label: "Eligibility Policies" },
         { path: "/dashboard/career-calendar", icon: <FiCalendar />, label: "Career Calendar" },
         { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
-        { path: "/dashboard/admin/ai-governance", icon: <FiCpu />, label: "AI Governance" },
         { path: "/dashboard/admin/audit-logs", icon: <FiShield />, label: "Audit Logs" },
         { path: "/dashboard/admin/role-permissions", icon: <FiShield />, label: "Roles & Permissions" },
         { path: "/dashboard/settings", icon: <FiCpu />, label: "Institution Settings" },
         ];
       case "University Admin":
         return [...base,
-        { path: "/dashboard/university/companies", icon: <FiBriefcase />, label: "Companies CRM" },
         { path: "/dashboard/university/manage-college", icon: <FiGrid />, label: "Colleges" },
         { path: "/dashboard/university/manage-job", icon: <FiBriefcase />, label: "Jobs" },
         { path: "/dashboard/university/manage-student", icon: <FiUsers />, label: "Students" },
         { path: "/dashboard/university/manage-degree", icon: <FiBookOpen />, label: "Degrees & Branches" },
         { path: "/dashboard/placements", icon: <FiAward />, label: "Placements" },
-        { path: "/dashboard/placement-policy", icon: <FiShield />, label: "Eligibility Policies" },
-        { path: "/dashboard/career-calendar", icon: <FiCalendar />, label: "Career Calendar" },
         { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
         { path: "/dashboard/admin/role-permissions", icon: <FiShield />, label: "Roles & Permissions" },
-        { path: "/dashboard/settings", icon: <FiCpu />, label: "Institution Settings" },
+        { path: "/dashboard/admin/audit-logs", icon: <FiShield />, label: "Audit Logs" },
         ];
       case "TPO / Placement Officer":
         return [...base,
@@ -342,31 +293,17 @@ const DashboardLayout = () => {
         { path: "/dashboard/career-events", icon: <FiCalendar />, label: "Career Events" },
         { path: "/dashboard/alumni-verification", icon: <FiUsers />, label: "Alumni Verification" },
         { path: "/dashboard/dms-verification", icon: <FiFileText />, label: "DMS Verification" },
-        {
-          label: "Governance & Settings",
-          icon: <FiCpu />,
-          children: [
-            { path: "/dashboard/admin/ai-governance", label: "AI Governance" },
-            { path: "/dashboard/admin/audit-logs", label: "Audit Logs" },
-            { path: "/dashboard/settings", label: "Institution Settings" },
-          ],
-        },
-        { path: "/dashboard/calendar-integrations", icon: <FiCalendar />, label: "Calendar Sync" },
         { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
         ];
       case "Department Placement Coordinator": {
-        const items = [...base];
-        if (permSet.has(PERMISSIONS.DEPARTMENT_STUDENT_VIEW) || permSet.has(PERMISSIONS.DEPARTMENT_ELIGIBILITY_VIEW)) {
-          items.push({ path: "/dashboard/department-coordinator", icon: <FiUsers />, label: "Department Hub" });
-        }
-        items.push(
-          { path: "/dashboard/calendar-integrations", icon: <FiCalendar />, label: "Calendar Sync" },
+        return [
+          ...base,
+          { path: "/dashboard/career-calendar", icon: <FiCalendar />, label: "Career Calendar" },
           { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
-        );
-        return items;
+        ];
       }
       case "Academic & Training Coordinator": {
-        const items = [...base, { path: "/dashboard/academic-coordinator", icon: <FiBookOpen />, label: "Coordinator Hub" }];
+        const items = [...base];
         const prepChildren = [];
         if (permSet.has(PERMISSIONS.PREP_SUBJECT_VIEW)) {
           prepChildren.push({ path: "/dashboard/admin/preparation/subjects", label: "Subjects" });
@@ -388,20 +325,21 @@ const DashboardLayout = () => {
         }
         items.push(
           { path: "/dashboard/training-manager", icon: <FiBookOpen />, label: "Training Programs" },
-          { path: "/dashboard/calendar-integrations", icon: <FiCalendar />, label: "Calendar Sync" },
+          { path: "/dashboard/career-calendar", icon: <FiCalendar />, label: "Career Calendar" },
           { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
         );
         return items;
       }
       case "Evaluator & Mentor": {
-        const items = [...base, { path: "/dashboard/evaluator-mentor", icon: <FiAward />, label: "Evaluator & Mentor" }];
+        const items = [...base];
         if (permSet.has(PERMISSIONS.ASSIGNED_EXAM_EVALUATE) || permSet.has(PERMISSIONS.ASSIGNED_INTERVIEW_EVALUATE)) {
           items.push({ path: "/dashboard/evaluator/assignments", icon: <FiCheckSquare />, label: "Assigned Evaluations" });
         }
+        if (permSet.has(PERMISSIONS.ASSIGNED_STUDENT_MENTOR)) {
+          items.push({ path: "/dashboard/evaluator/mentorship", icon: <FiMessageSquare />, label: "Mentorship" });
+        }
         items.push(
-          { path: "/dashboard/evaluator/mentorship", icon: <FiMessageSquare />, label: "Mentorship" },
-          { path: "/dashboard/training-manager", icon: <FiBookOpen />, label: "Training Programs" },
-          { path: "/dashboard/calendar-integrations", icon: <FiCalendar />, label: "Calendar Sync" },
+          { path: "/dashboard/career-calendar", icon: <FiCalendar />, label: "Career Calendar" },
           { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
         );
         return items;

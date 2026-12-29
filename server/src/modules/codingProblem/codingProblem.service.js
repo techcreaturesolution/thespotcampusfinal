@@ -1222,9 +1222,6 @@ export async function createCodingProblem(payload = {}, actor = {}) {
     description,
     objective: sanitizeText(payload.objective || ""),
     statement,
-    input_format: sanitizeText(payload.input_format || ""),
-    output_format: sanitizeText(payload.output_format || ""),
-    constraints: sanitizeText(payload.constraints || ""),
     structured_constraints: structuredConstraints,
     notes: sanitizeText(payload.notes || ""),
     expected_behavior: sanitizeText(payload.expected_behavior || ""),
@@ -1241,7 +1238,6 @@ export async function createCodingProblem(payload = {}, actor = {}) {
     topic_name: sanitizeText(payload.topic_name || classRefs.resolvedTopicName || ""),
     subtopic_id: classRefs.subtopicObjectIds[0] || null,
     subtopic_ids: classRefs.subtopicObjectIds,
-    subtopic: sanitizeText(payload.subtopic || classRefs.resolvedSubtopicName || ""),
     programming_concepts: Array.isArray(payload.programming_concepts)
       ? payload.programming_concepts.map((c) => sanitizeText(c)).filter(Boolean)
       : [],
@@ -1257,8 +1253,6 @@ export async function createCodingProblem(payload = {}, actor = {}) {
           notes: sanitizeText(r.notes || ""),
         }))
       : [],
-    expected_time_complexity: sanitizeText(payload.expected_time_complexity || ""),
-    expected_space_complexity: sanitizeText(payload.expected_space_complexity || ""),
     time_limit_ms: Math.min(Math.max(Number(payload.time_limit_ms ?? 2000), 100), 15000),
     memory_limit_kb: Math.min(Math.max(Number(payload.memory_limit_kb ?? 262144), 16384), 1048576),
     marks: Math.max(Number(payload.marks ?? 10), 1),
@@ -1271,22 +1265,6 @@ export async function createCodingProblem(payload = {}, actor = {}) {
       ? String(payload.output_comparison_mode).toUpperCase()
       : "TRIM",
     numeric_tolerance: Number(payload.numeric_tolerance ?? 1e-6),
-    tags: Array.isArray(payload.tags) ? payload.tags.map((t) => sanitizeText(t)).filter(Boolean) : [],
-    hints: Array.isArray(payload.hints)
-      ? payload.hints.map((h, i) => ({
-          text: sanitizeText(typeof h === "string" ? h : h?.text || ""),
-          order: Number(h?.order ?? i + 1),
-          is_visible_to_students: h?.is_visible_to_students !== undefined ? Boolean(h.is_visible_to_students) : true,
-        }))
-      : [],
-    editorial: payload.editorial
-      ? {
-          summary: sanitizeText(payload.editorial.summary || ""),
-          approach: sanitizeText(payload.editorial.approach || ""),
-          complexity_analysis: sanitizeText(payload.editorial.complexity_analysis || ""),
-          is_visible_to_students: Boolean(payload.editorial.is_visible_to_students),
-        }
-      : { summary: "", approach: "", complexity_analysis: "", is_visible_to_students: false },
     status,
     scope,
     institute_id: instituteId,
@@ -1359,9 +1337,6 @@ export async function updateCodingProblem(problemId, payload = {}, actor = {}) {
   if (payload.description !== undefined) problem.description = sanitizeText(payload.description);
   if (payload.objective !== undefined) problem.objective = sanitizeText(payload.objective);
   if (payload.statement !== undefined) problem.statement = sanitizeText(payload.statement);
-  if (payload.input_format !== undefined) problem.input_format = sanitizeText(payload.input_format);
-  if (payload.output_format !== undefined) problem.output_format = sanitizeText(payload.output_format);
-  if (payload.constraints !== undefined) problem.constraints = sanitizeText(payload.constraints);
   if (payload.structured_constraints !== undefined) {
     problem.structured_constraints = validateStructuredConstraints(payload.structured_constraints);
   }
@@ -1427,11 +1402,6 @@ export async function updateCodingProblem(problemId, payload = {}, actor = {}) {
   } else if (classRefs.resolvedTopicName) {
     problem.topic_name = classRefs.resolvedTopicName;
   }
-  if (payload.subtopic !== undefined) {
-    problem.subtopic = sanitizeText(payload.subtopic);
-  } else if (classRefs.resolvedSubtopicName) {
-    problem.subtopic = classRefs.resolvedSubtopicName;
-  }
   if (Array.isArray(payload.programming_concepts)) {
     problem.programming_concepts = payload.programming_concepts.map((c) => sanitizeText(c)).filter(Boolean);
   }
@@ -1455,35 +1425,11 @@ export async function updateCodingProblem(problemId, payload = {}, actor = {}) {
       notes: sanitizeText(r.notes || ""),
     }));
   }
-  if (payload.expected_time_complexity !== undefined) {
-    problem.expected_time_complexity = sanitizeText(payload.expected_time_complexity);
-  }
-  if (payload.expected_space_complexity !== undefined) {
-    problem.expected_space_complexity = sanitizeText(payload.expected_space_complexity);
-  }
   if (payload.time_limit_ms !== undefined) {
     problem.time_limit_ms = Math.min(Math.max(Number(payload.time_limit_ms), 100), 15000);
   }
   if (payload.memory_limit_kb !== undefined) {
     problem.memory_limit_kb = Math.min(Math.max(Number(payload.memory_limit_kb), 16384), 1048576);
-  }
-  if (Array.isArray(payload.tags)) {
-    problem.tags = payload.tags.map((t) => sanitizeText(t)).filter(Boolean);
-  }
-  if (Array.isArray(payload.hints)) {
-    problem.hints = payload.hints.map((h, i) => ({
-      text: sanitizeText(typeof h === "string" ? h : h?.text || ""),
-      order: Number(h?.order ?? i + 1),
-      is_visible_to_students: h?.is_visible_to_students !== undefined ? Boolean(h.is_visible_to_students) : true,
-    }));
-  }
-  if (payload.editorial !== undefined) {
-    problem.editorial = {
-      summary: sanitizeText(payload.editorial?.summary || ""),
-      approach: sanitizeText(payload.editorial?.approach || ""),
-      complexity_analysis: sanitizeText(payload.editorial?.complexity_analysis || ""),
-      is_visible_to_students: Boolean(payload.editorial?.is_visible_to_students),
-    };
   }
 
   problem.current_version = Number(problem.current_version || 1) + 1;
@@ -3082,8 +3028,6 @@ export async function validateProblemForPublish(problemId, actor = {}) {
   const missingFields = [];
   if (!problem.title?.trim()) missingFields.push("title");
   if (!problem.statement?.trim()) missingFields.push("statement");
-  if (!problem.input_format?.trim()) missingFields.push("input_format");
-  if (!problem.output_format?.trim()) missingFields.push("output_format");
 
   const activeSamples = (problem.samples || []).filter((s) => s.is_active !== false);
   if (problem.requires_sample_io !== false && activeSamples.length === 0) {

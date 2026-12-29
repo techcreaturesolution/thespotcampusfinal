@@ -52,17 +52,23 @@ async function writeAuditSafe({ actor, action, targetId, details = {} }) {
 
 export async function registerAlumni(payload = {}, actor = {}) {
   if (!actor || !actor.userId) throw httpError(401, "Authentication required");
-  const userId = toObjectId(actor.userId, "user_id");
+  const isStaff = VERIFIER_ROLES.has(actor.role);
+  const userId = isStaff
+    ? (payload.user_id ? toObjectId(payload.user_id, "user_id") : new mongoose.Types.ObjectId())
+    : toObjectId(actor.userId, "user_id");
   const instituteId = resolveActorInstitute(actor);
 
-  const existing = isModelActive(tbl_alumni_profile, "findOne")
-    ? await resolveQuery(tbl_alumni_profile.findOne({ user_id: userId }))
-    : null;
-  if (existing) throw httpError(409, "Alumni profile already exists for this user");
+  if (!isStaff) {
+    const existing = isModelActive(tbl_alumni_profile, "findOne")
+      ? await resolveQuery(tbl_alumni_profile.findOne({ user_id: userId }))
+      : null;
+    if (existing) throw httpError(409, "Alumni profile already exists for this user");
+  }
 
   const fullName = String(payload.full_name || "").trim();
   if (!fullName) throw httpError(400, "Full name is required");
 
+  const initialStatus = isStaff && payload.auto_verify !== false ? "VERIFIED" : "PENDING_VERIFICATION";
   const profile = await tbl_alumni_profile.create({
     user_id: userId,
     student_id: actor.role === "Student" ? userId : null,
@@ -73,10 +79,19 @@ export async function registerAlumni(payload = {}, actor = {}) {
     degree: String(payload.degree || ""),
     graduation_year: payload.graduation_year ? Number(payload.graduation_year) : null,
     passing_batch: String(payload.passing_batch || ""),
+    current_role: String(payload.current_role || ""),
+    current_company: String(payload.current_company || ""),
     current_location: String(payload.current_location || ""),
+    is_mentor: Boolean(payload.is_mentor),
     bio: String(payload.bio || ""),
-    verification_status: "PENDING_VERIFICATION",
-    verification_history: [{ status: "PENDING_VERIFICATION", timestamp: new Date(), remarks: "Submitted for institutional review" }],
+    verification_status: initialStatus,
+    verification_history: [
+      {
+        status: initialStatus,
+        timestamp: new Date(),
+        remarks: isStaff ? "Added and verified by institutional coordinator" : "Submitted for institutional review",
+      },
+    ],
   });
 
   await writeAuditSafe({ actor, action: "ALUMNI_REGISTERED", targetId: profile._id });

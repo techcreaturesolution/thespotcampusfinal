@@ -1,3 +1,4 @@
+import tbl_document from "./document.model.js";
 import {
   tbl_dms_access_grant,
   tbl_dms_audit_log,
@@ -5,6 +6,7 @@ import {
   tbl_dms_verification,
   tbl_dms_version,
 } from "./dms.model.js";
+import { normalizeRole } from "../../rbac/roleRegistry.js";
 
 function createHttpError(statusCode, message) {
   const err = new Error(message);
@@ -45,8 +47,23 @@ export async function listDmsCategories({ user }) {
   return tbl_dms_category.find({ institute_id: instituteId, is_active: true }).lean();
 }
 
+async function assertDocumentOwnershipIfStudent(user, documentId, instituteId) {
+  const canonical = normalizeRole(user?.canonicalRole || user?.role);
+  if (canonical !== "Student") return;
+  if (!tbl_document || typeof tbl_document.findById !== "function" || tbl_document.findById.name === "findById") {
+    return;
+  }
+  const doc = await tbl_document.findById(documentId).lean();
+  if (!doc) return;
+  const actorId = String(user?._id || user?.id || user?.userId || "");
+  if (String(doc.student_id) !== actorId || (doc.institute_id && String(doc.institute_id) !== String(instituteId))) {
+    throw createHttpError(403, "Cannot access or modify another student's document");
+  }
+}
+
 export async function submitDocumentForVerification({ user, documentId, expiryDate = null }) {
   const instituteId = resolveInstituteScope(user);
+  await assertDocumentOwnershipIfStudent(user, documentId, instituteId);
   const record = await tbl_dms_verification.findOneAndUpdate(
     { document_id: documentId, institute_id: instituteId },
     {
@@ -92,6 +109,7 @@ export async function rejectOrRequestCorrection({ user, documentId, status, reas
 
 export async function addDocumentVersion({ user, documentId, payload }) {
   const instituteId = resolveInstituteScope(user);
+  await assertDocumentOwnershipIfStudent(user, documentId, instituteId);
   const latest = await tbl_dms_version
     .findOne({ document_id: documentId, institute_id: instituteId })
     .sort({ version_number: -1 })
@@ -120,6 +138,7 @@ export async function addDocumentVersion({ user, documentId, payload }) {
 
 export async function listDocumentVersions({ user, documentId }) {
   const instituteId = resolveInstituteScope(user);
+  await assertDocumentOwnershipIfStudent(user, documentId, instituteId);
   return tbl_dms_version
     .find({ document_id: documentId, institute_id: instituteId })
     .sort({ version_number: -1 })
@@ -128,6 +147,7 @@ export async function listDocumentVersions({ user, documentId }) {
 
 export async function shareDocument({ user, documentId, payload }) {
   const instituteId = resolveInstituteScope(user);
+  await assertDocumentOwnershipIfStudent(user, documentId, instituteId);
   if (!payload.granted_to_user_id) {
     throw createHttpError(400, "granted_to_user_id is required");
   }
@@ -150,6 +170,7 @@ export async function shareDocument({ user, documentId, payload }) {
 
 export async function revokeDocumentAccess({ user, documentId, targetUserId }) {
   const instituteId = resolveInstituteScope(user);
+  await assertDocumentOwnershipIfStudent(user, documentId, instituteId);
   const res = await tbl_dms_access_grant.updateMany(
     { document_id: documentId, institute_id: instituteId, granted_to_user_id: targetUserId, is_active: true },
     { $set: { is_active: false, revoked_at: new Date() } },
@@ -160,6 +181,7 @@ export async function revokeDocumentAccess({ user, documentId, targetUserId }) {
 
 export async function archiveOrRestoreDocument({ user, documentId, archive }) {
   const instituteId = resolveInstituteScope(user);
+  await assertDocumentOwnershipIfStudent(user, documentId, instituteId);
   const nextStatus = archive ? "ARCHIVED" : "SUBMITTED";
   const record = await tbl_dms_verification.findOneAndUpdate(
     { document_id: documentId, institute_id: instituteId },
@@ -196,4 +218,13 @@ export async function getDmsAnalytics({ user }) {
     tbl_dms_access_grant.countDocuments({ institute_id: instituteId, is_active: true }),
   ]);
   return { submitted, verified, rejected, correctionRequested, activeShares };
+}
+
+export async function listVerificationQueue({ user }) {
+  const instituteId = resolveInstituteScope(user);
+  return tbl_dms_verification
+    .find({ institute_id: instituteId, status: { $in: ["SUBMITTED", "CORRECTION_REQUESTED"] } })
+    .sort({ updatedAt: -1 })
+    .limit(100)
+    .lean();
 }

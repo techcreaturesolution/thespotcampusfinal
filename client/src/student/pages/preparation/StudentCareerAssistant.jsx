@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
+  FiActivity,
   FiAward,
   FiBriefcase,
   FiCheckCircle,
+  FiClock,
   FiCompass,
   FiFileText,
   FiMessageSquare,
@@ -15,6 +17,9 @@ import {
   FiTrash2,
 } from "react-icons/fi";
 import customFetch from "../../../utils/customFetch";
+
+const StudentAiUsage = lazy(() => import("./StudentAiUsage"));
+const StudentAiHistory = lazy(() => import("./StudentAiHistory"));
 
 const SUGGESTED_QUESTIONS = [
   "Why is my readiness score at this level and what evidence is missing?",
@@ -263,6 +268,8 @@ const StudentCareerAssistant = () => {
           { id: "matching", label: "Career Paths & Job Matching", icon: <FiBriefcase /> },
           { id: "plan", label: "Preparation Plans", icon: <FiTarget /> },
           { id: "prep", label: "Interview & Resume Prep", icon: <FiFileText /> },
+          { id: "usage", label: "AI Usage", icon: <FiActivity /> },
+          { id: "history", label: "AI History", icon: <FiClock /> },
         ].map((t) => (
           <button
             key={t.id}
@@ -633,6 +640,18 @@ const StudentCareerAssistant = () => {
             </ul>
           </div>
         </div>
+      )}
+
+      {activeTab === "usage" && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading AI Usage...</div>}>
+          <StudentAiUsage />
+        </Suspense>
+      )}
+
+      {activeTab === "history" && (
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading AI History...</div>}>
+          <StudentAiHistory />
+        </Suspense>
       )}
     </div>
   );

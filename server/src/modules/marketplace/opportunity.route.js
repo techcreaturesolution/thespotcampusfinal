@@ -8,11 +8,22 @@ import { CANONICAL_ROLES, normalizeRole } from "../../rbac/roleRegistry.js";
 const router = Router();
 const AUTHOR_ROLES = ["Admin", "TPO", "College", "University", "Company", "Recruiter"];
 
+function resolveOpportunityInstituteId(user = {}) {
+  const inst = user.instituteId || user.institute_id || user.college_id || user.tpo_college_id || null;
+  return inst && mongoose.Types.ObjectId.isValid(inst) ? new mongoose.Types.ObjectId(inst) : null;
+}
+
 router.get("/", async (req, res) => {
   try {
     const canonical = normalizeRole(req.user?.canonicalRole || req.user?.role);
     const { type, status, search } = req.query || {};
     const filter = {};
+    if (canonical !== CANONICAL_ROLES.SUPER_ADMIN) {
+      const instId = resolveOpportunityInstituteId(req.user);
+      if (instId) {
+        filter.institute_id = instId;
+      }
+    }
 
     if (type && ["PROJECT", "SCHOLARSHIP", "COMPETITION"].includes(String(type).toUpperCase())) {
       filter.type = String(type).toUpperCase();
@@ -80,6 +91,7 @@ router.post("/", authorizePermissions(...AUTHOR_ROLES), async (req, res) => {
     }
 
     const opp = await Opportunity.create({
+      institute_id: resolveOpportunityInstituteId(req.user) || (mongoose.Types.ObjectId.isValid(body.institute_id) ? new mongoose.Types.ObjectId(body.institute_id) : null),
       type,
       title: String(body.title).trim(),
       organization: String(body.organization || "").trim(),
@@ -120,8 +132,14 @@ router.patch("/:id/status", authorizePermissions(...AUTHOR_ROLES), async (req, r
       return res.status(StatusCodes.NOT_FOUND).json({ msg: "Opportunity not found" });
     }
     const canonical = normalizeRole(req.user?.canonicalRole || req.user?.role);
-    if (canonical !== CANONICAL_ROLES.SUPER_ADMIN && String(existing.created_by) !== String(req.user.userId)) {
-      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Only the creator or Super Admin can update status" });
+    if (canonical !== CANONICAL_ROLES.SUPER_ADMIN) {
+      const instId = resolveOpportunityInstituteId(req.user);
+      if (existing.institute_id && instId && String(existing.institute_id) !== String(instId)) {
+        return res.status(StatusCodes.FORBIDDEN).json({ msg: "Cross-institution access denied" });
+      }
+      if (String(existing.created_by) !== String(req.user.userId)) {
+        return res.status(StatusCodes.FORBIDDEN).json({ msg: "Only the creator or Super Admin can update status" });
+      }
     }
     existing.status = status;
     await existing.save();
@@ -141,6 +159,10 @@ router.post("/:id/apply", authorizePermissions("Student"), async (req, res) => {
     if (!existing || existing.status !== "PUBLISHED") {
       return res.status(StatusCodes.NOT_FOUND).json({ msg: "Published opportunity not found" });
     }
+    const instId = resolveOpportunityInstituteId(req.user);
+    if (existing.institute_id && instId && String(existing.institute_id) !== String(instId)) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Cross-institution opportunity application denied" });
+    }
     if (existing.deadline && new Date(existing.deadline) < new Date()) {
       return res.status(StatusCodes.CONFLICT).json({ msg: "Opportunity deadline has passed" });
     }
@@ -159,6 +181,34 @@ router.post("/:id/apply", authorizePermissions("Student"), async (req, res) => {
     });
     await existing.save();
     return res.status(StatusCodes.CREATED).json({ msg: "Application submitted" });
+  } catch (error) {
+    return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
+  }
+});
+
+router.patch("/:id/applicants/:studentId/status", authorizePermissions(...AUTHOR_ROLES), async (req, res) => {
+  try {
+    const { id, studentId } = req.params;
+    const nextStatus = String(req.body?.status || "").toUpperCase();
+    if (!["APPLIED", "SHORTLISTED", "SELECTED", "REJECTED"].includes(nextStatus)) {
+      return res.status(StatusCodes.BAD_REQUEST).json({ msg: "Invalid applicant status" });
+    }
+    const opp = await Opportunity.findById(id);
+    if (!opp) {
+      return res.status(StatusCodes.NOT_FOUND).json({ msg: "Opportunity not found" });
+    }
+    const canonical = normalizeRole(req.user?.canonicalRole || req.user?.role);
+    const instId = resolveOpportunityInstituteId(req.user);
+    if (canonical !== CANONICAL_ROLES.SUPER_ADMIN && opp.institute_id && instId && String(opp.institute_id) !== String(instId)) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Cross-institution access denied" });
+    }
+    const applicant = (opp.applicants || []).find((a) => String(a.student_id) === String(studentId));
+    if (!applicant) {
+      return res.status(StatusCodes.NOT_FOUND).json({ msg: "Applicant not found" });
+    }
+    applicant.status = nextStatus;
+    await opp.save();
+    return res.status(StatusCodes.OK).json({ msg: "Applicant status updated", applicant });
   } catch (error) {
     return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ error: error.message });
   }

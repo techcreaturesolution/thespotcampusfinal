@@ -465,12 +465,22 @@ test("S2-02 HTTP Integration: RBAC, IDOR, mass assignment, duplicates, primary h
   assert.equal(
     (
       await api("POST", `/api/companies/${companyAId}/contacts`, {
-        role: "College",
+        role: "University",
         userId: collegeAId,
         body: { first_name: "Bad", last_name: "Write", email: "b@acme.com", phone: "9898989898" },
       })
     ).status,
     403,
+  );
+  assert.equal(
+    (
+      await api("POST", `/api/companies/${companyAId}/contacts`, {
+        role: "College",
+        userId: collegeAId,
+        body: { first_name: "Tpo", last_name: "Contact", email: "tpo.contact@acme.com", phone: "9898989899" },
+      })
+    ).status,
+    201,
   );
   assert.equal(
     (

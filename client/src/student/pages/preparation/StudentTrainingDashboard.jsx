@@ -140,6 +140,35 @@ const StudentTrainingDashboard = () => {
     }
   };
 
+  const [qrCheckInToken, setQrCheckInToken] = useState("");
+  const [feedbackBatchId, setFeedbackBatchId] = useState("");
+  const [feedbackForm, setFeedbackForm] = useState({ trainer_rating: 5, content_rating: 5, feedback: "" });
+
+  const handleQrCheckIn = async () => {
+    if (!qrCheckInToken.trim()) return toast.error("Enter QR check-in token");
+    try {
+      await customFetch.post("/training/attendance/qr-checkin", { qr_token: qrCheckInToken.trim() });
+      toast.success("Attendance marked via QR Check-In!");
+      setQrCheckInToken("");
+      await loadDashboard();
+    } catch (err) {
+      toast.error(err.response?.data?.msg || "QR check-in failed");
+    }
+  };
+
+  const handleBatchFeedbackSubmit = async (e) => {
+    e.preventDefault();
+    const targetBatch = feedbackBatchId || enrolledBatches[0]?._id;
+    if (!targetBatch) return toast.error("Select a batch");
+    try {
+      await customFetch.post(`/training/batches/${targetBatch}/feedback`, feedbackForm);
+      toast.success("Training feedback submitted!");
+      setFeedbackForm({ trainer_rating: 5, content_rating: 5, feedback: "" });
+    } catch (err) {
+      toast.error(err.response?.data?.msg || "Failed to submit training feedback");
+    }
+  };
+
   const handleSelfEnroll = async (prog) => {
     try {
       const bRes = await customFetch.get(`/training/programs/${prog._id}/batches`);
@@ -205,7 +234,70 @@ const StudentTrainingDashboard = () => {
             <span>Late: <strong>{attendanceData.summary?.late ?? 0}</strong></span>
             <span>Excused: <strong>{attendanceData.summary?.excused ?? 0}</strong></span>
           </div>
+          <div className="pt-2 flex flex-wrap gap-2 border-t border-slate-100">
+            <input
+              type="text"
+              placeholder="Paste session QR check-in token..."
+              value={qrCheckInToken}
+              onChange={(e) => setQrCheckInToken(e.target.value)}
+              className="flex-1 min-w-[200px] rounded-lg border border-slate-200 px-3 py-1.5"
+            />
+            <button
+              type="button"
+              onClick={handleQrCheckIn}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold"
+            >
+              QR Check-In
+            </button>
+          </div>
         </div>
+      )}
+
+      {enrolledBatches.length > 0 && (
+        <form onSubmit={handleBatchFeedbackSubmit} className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3 text-xs">
+          <h2 className="text-sm font-bold text-slate-900">Submit Training Batch Feedback</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <select
+              value={feedbackBatchId || enrolledBatches[0]?._id || ""}
+              onChange={(e) => setFeedbackBatchId(e.target.value)}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 bg-white"
+            >
+              {enrolledBatches.map((b) => (
+                <option key={b._id} value={b._id}>{b.batch_name || b.batch_code || b._id}</option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min={1}
+              max={5}
+              value={feedbackForm.trainer_rating}
+              onChange={(e) => setFeedbackForm((p) => ({ ...p, trainer_rating: Number(e.target.value) }))}
+              placeholder="Trainer Rating (1-5)"
+              className="rounded-lg border border-slate-200 px-3 py-1.5"
+            />
+            <input
+              type="number"
+              min={1}
+              max={5}
+              value={feedbackForm.content_rating}
+              onChange={(e) => setFeedbackForm((p) => ({ ...p, content_rating: Number(e.target.value) }))}
+              placeholder="Content Rating (1-5)"
+              className="rounded-lg border border-slate-200 px-3 py-1.5"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              placeholder="Share feedback on trainer & content..."
+              value={feedbackForm.feedback}
+              onChange={(e) => setFeedbackForm((p) => ({ ...p, feedback: e.target.value }))}
+              className="flex-1 min-w-[200px] rounded-lg border border-slate-200 px-3 py-1.5"
+            />
+            <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">
+              Submit Feedback
+            </button>
+          </div>
+        </form>
       )}
 
       {assignmentDash && (

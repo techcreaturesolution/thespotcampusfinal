@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { FiPlus, FiEdit, FiTrash2, FiSearch, FiHelpCircle, FiUpload } from "react-icons/fi";
+import { FiPlus, FiEdit, FiTrash2, FiSearch, FiHelpCircle, FiUpload, FiClock, FiCpu } from "react-icons/fi";
 import customFetch from "../../../utils/customFetch";
 import Loading from "../../../common/components/Loading";
 import PageHeader from "../../../common/components/PageHeader";
@@ -20,6 +20,59 @@ const ManageQuestions = () => {
   const [filters, setFilters] = useState({ subject_id: "", difficulty: "", company_name: "", search: "", is_previous_year: "" });
   const [selectedIds, setSelectedIds] = useState([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [versionModal, setVersionModal] = useState({ open: false, loading: false, question: null, data: null });
+  const [showAiModal, setShowAiModal] = useState(false);
+  const [aiForm, setAiForm] = useState({ subject_id: "", topic: "General", difficulty: "medium", question_type: "mcq_single", question_count: 5 });
+  const [aiGenerating, setAiGenerating] = useState(false);
+
+  const LIFECYCLE_NEXT = {
+    DRAFT: ["REVIEW", "ARCHIVED"],
+    REVIEW: ["APPROVED", "DRAFT", "ARCHIVED"],
+    APPROVED: ["PUBLISHED", "REVIEW", "ARCHIVED"],
+    PUBLISHED: ["ARCHIVED", "DRAFT"],
+    ARCHIVED: ["DRAFT"],
+  };
+
+  const handleLifecycleChange = async (questionId, targetStatus) => {
+    try {
+      await customFetch.patch(`/preparation/questions/${questionId}/lifecycle`, { status: targetStatus });
+      toast.success(`Question moved to ${targetStatus}`);
+      fetchQuestions();
+    } catch (err) {
+      toast.error(err?.response?.data?.msg || "Failed to update lifecycle");
+    }
+  };
+
+  const handleOpenVersions = async (q) => {
+    setVersionModal({ open: true, loading: true, question: q, data: null });
+    try {
+      const { data } = await customFetch.get(`/preparation/questions/${q._id}/versions`);
+      setVersionModal({ open: true, loading: false, question: q, data });
+    } catch {
+      toast.error("Failed to load version history");
+      setVersionModal({ open: false, loading: false, question: null, data: null });
+    }
+  };
+
+  const handleAiGenerate = async (e) => {
+    e.preventDefault();
+    if (!aiForm.subject_id) {
+      toast.error("Please select a subject");
+      return;
+    }
+    setAiGenerating(true);
+    try {
+      const { data } = await customFetch.post("/preparation/questions/ai-generate", aiForm);
+      toast.success(data?.msg || "AI draft questions generated for review");
+      setShowAiModal(false);
+      setPage(1);
+      fetchQuestions();
+    } catch (err) {
+      toast.error(err?.response?.data?.msg || "Failed to generate AI questions");
+    } finally {
+      setAiGenerating(false);
+    }
+  };
 
   useEffect(() => { fetchSubjects(); }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,6 +174,12 @@ const ManageQuestions = () => {
               </button>
             )}
             <button
+              onClick={() => setShowAiModal(true)}
+              className="bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[#3730a3] font-extrabold py-2.5 px-5 rounded-full transition-all duration-200 active:scale-95 inline-flex items-center gap-2 text-xs shadow-sm"
+            >
+              <FiCpu className="w-4 h-4" /> AI Generate Drafts
+            </button>
+            <button
               onClick={() => setShowBulkModal(true)}
               className="bg-white hover:bg-slate-55 border border-slate-200 text-slate-700 font-extrabold py-2.5 px-5 rounded-full transition-all duration-200 active:scale-95 inline-flex items-center gap-2 text-xs shadow-sm hover:shadow-md"
             >
@@ -196,6 +255,7 @@ const ManageQuestions = () => {
                 <th className="px-6 py-4">Question Text</th>
                 <th className="px-6 py-4">Subject</th>
                 <th className="px-6 py-4 text-center">Difficulty</th>
+                <th className="px-6 py-4 text-center">Lifecycle</th>
                 <th className="px-6 py-4">Company Context</th>
                 <th className="px-6 py-4 text-right">Actions</th>
               </tr>
@@ -228,6 +288,20 @@ const ManageQuestions = () => {
                       {q.difficulty}
                     </span>
                   </td>
+                  <td className="px-6 py-4 text-center">
+                    <select
+                      value={q.lifecycle_status || "PUBLISHED"}
+                      onChange={(e) => handleLifecycleChange(q._id, e.target.value)}
+                      className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700"
+                    >
+                      <option value={q.lifecycle_status || "PUBLISHED"}>{q.lifecycle_status || "PUBLISHED"}</option>
+                      {(LIFECYCLE_NEXT[q.lifecycle_status || "PUBLISHED"] || []).map((next) => (
+                        <option key={next} value={next}>
+                          Move → {next}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="px-6 py-4 font-bold text-slate-500">
                     {q.company_name ? (
                       <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md text-[9px] uppercase font-black border border-slate-200">
@@ -239,6 +313,13 @@ const ManageQuestions = () => {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-1.5">
+                      <button
+                        onClick={() => handleOpenVersions(q)}
+                        className="w-8 h-8 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-full transition shadow-xs active:scale-95 flex items-center justify-center"
+                        title={`Version History (v${q.version || 1})`}
+                      >
+                        <FiClock className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         onClick={() => handleEdit(q)}
                         className="w-8 h-8 bg-white hover:bg-indigo-50 border border-slate-200 text-[#3730a3] rounded-full transition shadow-xs active:scale-95 flex items-center justify-center"
@@ -309,6 +390,97 @@ const ManageQuestions = () => {
           fetchQuestions();
         }}
       />
+
+      {showAiModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <form onSubmit={handleAiGenerate} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">AI Generate Practice Drafts</h3>
+              <button type="button" onClick={() => setShowAiModal(false)} className="text-xs font-bold text-slate-500">Close</button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Generated questions are saved as <strong>DRAFT</strong> and require review/approval before publishing.
+            </p>
+            <select
+              required
+              value={aiForm.subject_id}
+              onChange={(e) => setAiForm((p) => ({ ...p, subject_id: e.target.value }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+            >
+              <option value="">Select Subject</option>
+              {subjects.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+            </select>
+            <input
+              type="text"
+              placeholder="Topic (e.g., Stack & Queue)"
+              value={aiForm.topic}
+              onChange={(e) => setAiForm((p) => ({ ...p, topic: e.target.value }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={aiForm.difficulty}
+                onChange={(e) => setAiForm((p) => ({ ...p, difficulty: e.target.value }))}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              >
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={aiForm.question_count}
+                onChange={(e) => setAiForm((p) => ({ ...p, question_count: Number(e.target.value) }))}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={aiGenerating}
+              className="w-full rounded-lg bg-[#3730a3] py-2 text-xs font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+            >
+              {aiGenerating ? "Generating Drafts..." : "Generate Draft Questions"}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {versionModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                Question Version History (v{versionModal.data?.current_version || versionModal.question?.version || 1})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setVersionModal({ open: false, loading: false, question: null, data: null })}
+                className="text-xs font-bold text-slate-500"
+              >
+                Close
+              </button>
+            </div>
+            {versionModal.loading ? (
+              <p className="text-xs text-slate-500">Loading versions...</p>
+            ) : (
+              <div className="space-y-2">
+                {(versionModal.data?.versions || []).map((v) => (
+                  <div key={v.version} className="rounded-lg border border-slate-200 p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between font-bold text-slate-800">
+                      <span>Version {v.version} ({v.lifecycle_status})</span>
+                      <span className="text-slate-400">{v.snapshot_at ? new Date(v.snapshot_at).toLocaleString() : ""}</span>
+                    </div>
+                    <div className="text-slate-600">{v.question_text}</div>
+                    {v.change_note && <div className="text-[11px] text-indigo-600">{v.change_note}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

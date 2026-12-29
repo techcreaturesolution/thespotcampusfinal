@@ -185,9 +185,9 @@ export const createCompanyContactService = (deps = {}) => {
     }
 
     if (["College", "TPO", "University"].includes(actor.role)) {
-      if (mode === "write") {
+      if (mode === "write" && actor.role === "University") {
         throw new UnauthorizedError(
-          "Institutional accounts have read-only access to company contacts",
+          "University accounts have read-only access to company contacts",
           COMPANY_CONTACT_ERROR_CODES.CONTACT_ACCESS_DENIED,
         );
       }

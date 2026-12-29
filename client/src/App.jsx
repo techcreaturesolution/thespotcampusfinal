@@ -122,9 +122,9 @@ const StudentAiHistory = lazy(() => import("./student/pages/preparation/StudentA
 const StudentCareerEvents = lazy(() => import("./student/pages/preparation/StudentCareerEvents"));
 const AlumniDirectoryPage = lazy(() => import("./student/pages/preparation/AlumniDirectoryPage"));
 const AlumniMentorshipPage = lazy(() => import("./student/pages/preparation/AlumniMentorshipPage"));
+const MentorMentorshipPage = lazy(() => import("./common/pages/MentorMentorshipPage"));
 const PlacementPolicyPage = lazy(() => import("./tpo/pages/PlacementPolicyPage"));
 const DocumentManagementPage = lazy(() => import("./student/pages/preparation/DocumentManagementPage"));
-const RecruiterPortalPage = lazy(() => import("./recruiter/pages/RecruiterPortalPage"));
 const MultiInstitutionCampaignsPage = lazy(() => import("./recruiter/pages/MultiInstitutionCampaignsPage"));
 const CalendarIntegrationsPage = lazy(() => import("./student/pages/preparation/CalendarIntegrationsPage"));
 const EnterpriseApiPage = lazy(() => import("./admin/pages/EnterpriseApiPage"));
@@ -146,12 +146,7 @@ const CompanyManageJob = lazy(() => import("./company/pages/ManageJob"));
 const CompanyInterviews = lazy(() => import("./company/pages/CompanyInterviews"));
 const CompanyRoundManagement = lazy(() => import("./company/pages/RoundManagement"));
 const CompanyApplicants = lazy(() => import("./company/pages/CompanyApplications"));
-const CompanyContactsPage = lazy(() => import("./company/pages/CompanyContactsPage"));
 const CompanyRecruitersPage = lazy(() => import("./company/pages/CompanyRecruitersPage"));
-const CompanyActivityPage = lazy(() => import("./company/pages/CompanyActivityPage"));
-const CompanyRemindersPage = lazy(() => import("./company/pages/CompanyRemindersPage"));
-const CompanyHiringHistoryPage = lazy(() => import("./company/pages/CompanyHiringHistoryPage"));
-const AcceptRecruiterInvite = lazy(() => import("./company/pages/AcceptRecruiterInvite"));
 
 // College Pages
 const CollegeManageJob = lazy(() => import("./college/pages/ManageJob"));
@@ -230,10 +225,6 @@ const router = createBrowserRouter([
     element: <ResetPassword />,
   },
   {
-    path: "/accept-recruiter-invite/:token",
-    element: <AcceptRecruiterInvite />,
-  },
-  {
     path: "/accept-rbac-invite/:token",
     element: <AcceptRbacInvite />,
   },
@@ -287,28 +278,27 @@ const router = createBrowserRouter([
       { path: "admin/role-permissions", element: <RoleGuard allowedRoles={["Super Admin", "University Admin", "College Admin", "TPO / Placement Officer"]}><RolePermissionsManager /></RoleGuard> },
       { path: "admin/enterprise-api", element: <RoleGuard allowedRoles={["Admin"]}><EnterpriseApiPage /></RoleGuard> },
       { path: "admin/enterprise-access", element: <RoleGuard allowedRoles={["Admin"]}><EnterpriseAccessPage /></RoleGuard> },
-      { path: "admin/ai-governance", element: <RoleGuard allowedRoles={["Admin", "College", "TPO", "Academic & Training Coordinator"]}><AiGovernancePage /></RoleGuard> },
-      { path: "admin/audit-logs", element: <RoleGuard allowedRoles={["Admin", "College", "TPO"]}><AuditLogsPage /></RoleGuard> },
-      { path: "settings", element: <RoleGuard allowedRoles={["Admin", "College", "University", "TPO"]}><InstitutionSettingsPage /></RoleGuard> },
+      { path: "admin/ai-governance", element: <RoleGuard allowedRoles={["Admin", "Academic & Training Coordinator"]}><AiGovernancePage /></RoleGuard> },
+      { path: "admin/audit-logs", element: <RoleGuard allowedRoles={["Admin", "College", "University"]}><AuditLogsPage /></RoleGuard> },
+      { path: "settings", element: <RoleGuard allowedRoles={["Admin", "College"]}><InstitutionSettingsPage /></RoleGuard> },
       { path: "admin/profile", element: <RoleGuard allowedRoles={["Admin"]}><Profile /></RoleGuard> },
-      { path: "placement-policy", element: <RoleGuard allowedRoles={["Admin", "University", "College", "TPO"]}><PlacementPolicyPage /></RoleGuard> },
-      { path: "career-events", element: <RoleGuard allowedRoles={["Admin", "University", "College", "TPO"]}><CareerEventManager /></RoleGuard> },
+      { path: "placement-policy", element: <RoleGuard allowedRoles={["Admin", "College", "TPO"]}><PlacementPolicyPage /></RoleGuard> },
+      { path: "career-events", element: <RoleGuard allowedRoles={["Admin", "University", "College", "TPO", "Academic & Training Coordinator"]}><CareerEventManager /></RoleGuard> },
       { path: "alumni-verification", element: <RoleGuard allowedRoles={["Admin", "University", "College", "TPO"]}><AlumniVerificationPage /></RoleGuard> },
       { path: "dms-verification", element: <RoleGuard allowedRoles={["Admin", "College", "TPO", "Faculty"]}><DmsVerificationPage /></RoleGuard> },
       { path: "calendar-integrations", element: <RoleGuard><CalendarIntegrationsPage /></RoleGuard> },
-      { path: "recruiter/portal", element: <RoleGuard allowedRoles={["Admin", "Company", "Recruiter"]}><RecruiterPortalPage /></RoleGuard> },
       { path: "recruiter/multi-institution", element: <RoleGuard allowedRoles={["Admin", "Company", "Recruiter", "TPO", "College"]}><MultiInstitutionCampaignsPage /></RoleGuard> },
       { path: "academic-coordinator", element: <RoleGuard allowedRoles={["Academic & Training Coordinator", "Super Admin", "College Admin", "TPO / Placement Officer"]}><AcademicCoordinatorDashboard /></RoleGuard> },
-      { path: "training-manager", element: <RoleGuard allowedRoles={["Academic & Training Coordinator", "Super Admin", "College Admin", "TPO / Placement Officer", "Evaluator & Mentor"]}><TrainingProgramManager userRole="Academic & Training Coordinator" /></RoleGuard> },
+      { path: "training-manager", element: <RoleGuard allowedRoles={["Academic & Training Coordinator", "Super Admin", "College Admin", "TPO / Placement Officer"]}><TrainingProgramManager userRole="Academic & Training Coordinator" /></RoleGuard> },
       { path: "evaluator-mentor", element: <RoleGuard allowedRoles={["Evaluator & Mentor", "Super Admin"]}><EvaluatorMentorDashboard /></RoleGuard> },
-      { path: "evaluator/mentorship", element: <RoleGuard allowedRoles={["Evaluator & Mentor", "Super Admin", "College Admin", "TPO / Placement Officer"]}><AlumniMentorshipPage /></RoleGuard> },
+      { path: "evaluator/mentorship", element: <RoleGuard allowedRoles={["Evaluator & Mentor", "Super Admin", "College Admin", "TPO / Placement Officer"]}><MentorMentorshipPage /></RoleGuard> },
       { path: "department-coordinator", element: <RoleGuard allowedRoles={["Department Placement Coordinator", "Super Admin", "College Admin", "TPO / Placement Officer"]}><DepartmentCoordinatorDashboard /></RoleGuard> },
 
       // Student Pages
       { path: "student/job-finder", element: <RoleGuard allowedRoles={["Student"]}><StudentJobFinder /></RoleGuard> },
       { path: "student/opening-list", element: <RoleGuard allowedRoles={["Student"]}><StudentOpeningList /></RoleGuard> },
       { path: "student/apply", element: <RoleGuard allowedRoles={["Student"]}><StudentOpeningList /></RoleGuard> },
-      { path: "student/alumni", element: <RoleGuard allowedRoles={["Student"]}><AlumniDirectoryPage /></RoleGuard> },
+      { path: "student/alumni", element: <RoleGuard allowedRoles={["Student", "Evaluator & Mentor"]}><AlumniDirectoryPage /></RoleGuard> },
       { path: "student/placement-drives", element: <RoleGuard allowedRoles={["Student"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "student/apply-list", element: <RoleGuard allowedRoles={["Student"]}><StudentApplyList /></RoleGuard> },
       { path: "student/exam-paper/:id", element: <RoleGuard allowedRoles={["Student"]}><StudentExamPaper /></RoleGuard> },
@@ -395,7 +385,6 @@ const router = createBrowserRouter([
       { path: "student/ai-usage", element: <RoleGuard allowedRoles={["Student"]}><StudentAiUsage /></RoleGuard> },
       { path: "student/ai-history", element: <RoleGuard allowedRoles={["Student"]}><StudentAiHistory /></RoleGuard> },
       { path: "student/career-events", element: <RoleGuard allowedRoles={["Student"]}><StudentCareerEvents /></RoleGuard> },
-      { path: "student/alumni", element: <RoleGuard allowedRoles={["Student"]}><AlumniDirectoryPage /></RoleGuard> },
       { path: "student/mentorship", element: <RoleGuard allowedRoles={["Student"]}><AlumniMentorshipPage /></RoleGuard> },
       { path: "student/document-management", element: <RoleGuard allowedRoles={["Student"]}><DocumentManagementPage /></RoleGuard> },
 
@@ -404,11 +393,6 @@ const router = createBrowserRouter([
       { path: "company/round-management/:jobId", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyRoundManagement /></RoleGuard> },
       { path: "company/applicants", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyApplicants /></RoleGuard> },
       { path: "company/company-interviews", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyInterviews /></RoleGuard> },
-      { path: "company/contacts", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyContactsPage /></RoleGuard> },
-      { path: "company/recruiters", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyRecruitersPage /></RoleGuard> },
-      { path: "company/activity", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyActivityPage /></RoleGuard> },
-      { path: "company/reminders", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyRemindersPage /></RoleGuard> },
-      { path: "company/hiring-history", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><CompanyHiringHistoryPage /></RoleGuard> },
       { path: "company/profile", element: <RoleGuard allowedRoles={["Company", "Recruiter"]}><Profile /></RoleGuard> },
 
       // College Pages
@@ -422,7 +406,7 @@ const router = createBrowserRouter([
       { path: "college/profile", element: <RoleGuard allowedRoles={["College"]}><Profile /></RoleGuard> },
 
       // University Pages
-      { path: "university/companies", element: <RoleGuard allowedRoles={["Admin", "University"]}><AdminManageCompany /></RoleGuard> },
+      { path: "university/companies", element: <RoleGuard allowedRoles={["Admin"]}><AdminManageCompany /></RoleGuard> },
       { path: "university/manage-college", element: <RoleGuard allowedRoles={["University"]}><UniversityManageCollege /></RoleGuard> },
       { path: "university/manage-job", element: <RoleGuard allowedRoles={["University"]}><UniversityManageJob /></RoleGuard> },
       { path: "university/manage-student", element: <RoleGuard allowedRoles={["University"]}><UniversityManageStudent /></RoleGuard> },
@@ -435,7 +419,7 @@ const router = createBrowserRouter([
       { path: "tpo/placement-drives", element: <RoleGuard allowedRoles={["TPO"]}><PlacementDrivesPage /></RoleGuard> },
       { path: "tpo/manage-student", element: <RoleGuard allowedRoles={["TPO"]}><TpoManageStudent /></RoleGuard> },
       { path: "tpo/applications", element: <RoleGuard allowedRoles={["TPO"]}><TpoApplications /></RoleGuard> },
-      { path: "tpo/analytics", element: <RoleGuard allowedRoles={["TPO", "College", "Admin"]}><TpoAnalyticsPage /></RoleGuard> },
+      { path: "tpo/analytics", element: <RoleGuard allowedRoles={["TPO", "College", "Admin", "University"]}><TpoAnalyticsPage /></RoleGuard> },
       { path: "tpo/practice-hub", element: <RoleGuard allowedRoles={["TPO", "College", "Admin", "Academic & Training Coordinator"]}><TpoPracticeHubPage /></RoleGuard> },
       { path: "tpo/mock-placements", element: <RoleGuard allowedRoles={["TPO", "College", "Admin", "Academic & Training Coordinator"]}><TpoMockPlacementPage /></RoleGuard> },
       { path: "tpo/coding-library", element: <RoleGuard allowedRoles={["TPO", "College", "Admin", "Academic & Training Coordinator"]}><TpoCodingLibraryPage /></RoleGuard> },

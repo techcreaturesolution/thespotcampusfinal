@@ -23,6 +23,7 @@ import {
   bulkDeleteQuestions,
   getPreviousYearCategories,
   getPreviousYearSubjects,
+  aiGeneratePracticeQuestions,
 } from "./question/question.controller.js";
 import {
   createMockTest,
@@ -161,6 +162,12 @@ router.post(
   requirePermission(PERMISSIONS.PREP_QUESTION_CREATE),
   upload.single("file"),
   importQuestions,
+);
+router.post(
+  "/questions/ai-generate",
+  requireRole(...PREP_EDITOR_ROLES),
+  requirePermission(PERMISSIONS.PREP_QUESTION_CREATE),
+  aiGeneratePracticeQuestions,
 );
 router.patch(
   "/questions/:id",

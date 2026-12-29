@@ -26,26 +26,10 @@ const EMPTY_FORM = {
   slug: "",
   description: "",
   statement: "",
-  input_format: "",
-  output_format: "",
-  constraints: "",
-  sample_input: "",
-  sample_output: "",
-  sample_explanation: "",
   difficulty: "Medium",
   category_id: "",
   category_name: "",
-  topic_id: "",
-  topic_name: "",
-  subtopic: "",
   supported_languages: ["python", "javascript", "cpp", "java", "c"],
-  expected_time_complexity: "",
-  expected_space_complexity: "",
-  tagsText: "",
-  hintsText: "",
-  editorialSummary: "",
-  editorialApproach: "",
-  editorialVisible: false,
   scope: "INSTITUTE",
 };
 
@@ -238,26 +222,10 @@ const CodingProblemLibraryManager = ({ userRole = "TPO" }) => {
         slug: p.slug || "",
         description: p.description || "",
         statement: p.statement || "",
-        input_format: p.input_format || "",
-        output_format: p.output_format || "",
-        constraints: p.constraints || "",
-        sample_input: p.sample_input || "",
-        sample_output: p.sample_output || "",
-        sample_explanation: p.sample_explanation || "",
         difficulty: p.difficulty || "Medium",
         category_id: p.category_id || "",
         category_name: p.category_name || "",
-        topic_id: p.topic_id || "",
-        topic_name: p.topic_name || "",
-        subtopic: p.subtopic || "",
         supported_languages: p.supported_languages || ["python"],
-        expected_time_complexity: p.expected_time_complexity || "",
-        expected_space_complexity: p.expected_space_complexity || "",
-        tagsText: (p.tags || []).join(", "),
-        hintsText: (p.hints || []).map((h) => h.text).join("\n"),
-        editorialSummary: p.editorial?.summary || "",
-        editorialApproach: p.editorial?.approach || "",
-        editorialVisible: Boolean(p.editorial?.is_visible_to_students),
         scope: p.scope || "INSTITUTE",
       });
       setShowEditor(true);
@@ -276,41 +244,16 @@ const CodingProblemLibraryManager = ({ userRole = "TPO" }) => {
     setSaving(true);
     try {
       const selectedCat = categories.find((c) => c._id === form.category_id);
-      const selectedTopic = categories.find((c) => c._id === form.topic_id);
 
       const payload = {
         title: form.title.trim(),
         slug: check.slug,
         description: form.description.trim(),
         statement: form.statement.trim(),
-        input_format: form.input_format.trim(),
-        output_format: form.output_format.trim(),
-        constraints: form.constraints.trim(),
-        sample_input: form.sample_input,
-        sample_output: form.sample_output,
-        sample_explanation: form.sample_explanation.trim(),
         difficulty: form.difficulty,
         category_id: form.category_id || null,
         category_name: selectedCat?.name || form.category_name || "",
-        topic_id: form.topic_id || null,
-        topic_name: selectedTopic?.name || form.topic_name || "",
-        subtopic: form.subtopic.trim(),
         supported_languages: form.supported_languages,
-        expected_time_complexity: form.expected_time_complexity.trim(),
-        expected_space_complexity: form.expected_space_complexity.trim(),
-        tags: form.tagsText
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean),
-        hints: form.hintsText
-          .split("\n")
-          .map((h, i) => ({ text: h.trim(), order: i + 1, is_visible_to_students: true }))
-          .filter((h) => h.text),
-        editorial: {
-          summary: form.editorialSummary.trim(),
-          approach: form.editorialApproach.trim(),
-          is_visible_to_students: form.editorialVisible,
-        },
         scope: form.scope,
       };
 
@@ -1467,7 +1410,7 @@ const CodingProblemLibraryManager = ({ userRole = "TPO" }) => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Difficulty</label>
                   <select
@@ -1493,46 +1436,6 @@ const CodingProblemLibraryManager = ({ userRole = "TPO" }) => {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Subtopic</label>
-                  <input
-                    type="text"
-                    value={form.subtopic}
-                    onChange={(e) => setForm((f) => ({ ...f, subtopic: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Input Format</label>
-                  <textarea
-                    rows={2}
-                    value={form.input_format}
-                    onChange={(e) => setForm((f) => ({ ...f, input_format: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Output Format</label>
-                  <textarea
-                    rows={2}
-                    value={form.output_format}
-                    onChange={(e) => setForm((f) => ({ ...f, output_format: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Constraints</label>
-                <input
-                  type="text"
-                  value={form.constraints}
-                  onChange={(e) => setForm((f) => ({ ...f, constraints: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                />
               </div>
 
               <div>
@@ -1548,38 +1451,6 @@ const CodingProblemLibraryManager = ({ userRole = "TPO" }) => {
                       {opt.label}
                     </label>
                   ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Tags (comma separated)</label>
-                  <input
-                    type="text"
-                    value={form.tagsText}
-                    onChange={(e) => setForm((f) => ({ ...f, tagsText: e.target.value }))}
-                    placeholder="two-pointers, interview, array"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Expected Time / Space Complexity</label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={form.expected_time_complexity}
-                      onChange={(e) => setForm((f) => ({ ...f, expected_time_complexity: e.target.value }))}
-                      placeholder="O(n)"
-                      className="w-1/2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                    />
-                    <input
-                      type="text"
-                      value={form.expected_space_complexity}
-                      onChange={(e) => setForm((f) => ({ ...f, expected_space_complexity: e.target.value }))}
-                      placeholder="O(1)"
-                      className="w-1/2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                    />
-                  </div>
                 </div>
               </div>
 

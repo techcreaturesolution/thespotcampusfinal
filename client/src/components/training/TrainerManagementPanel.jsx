@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiAward, FiCheckCircle, FiClock, FiPlus, FiUserCheck, FiUsers } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 
 const EMPTY_TRAINER = {
   name: "",
@@ -16,7 +17,7 @@ const EMPTY_TRAINER = {
 };
 
 const TrainerManagementPanel = ({ userRole = "TPO" }) => {
-  const isCoordinator = ["Admin", "TPO", "College"].includes(userRole);
+  const isCoordinator = hasAllowedRole(userRole, ["Admin", "TPO", "College", "Academic & Training Coordinator"]);
   const [summary, setSummary] = useState(null);
   const [trainers, setTrainers] = useState([]);
   const [myDashboard, setMyDashboard] = useState(null);

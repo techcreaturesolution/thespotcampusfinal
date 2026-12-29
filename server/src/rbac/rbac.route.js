@@ -165,7 +165,6 @@ router.get(
     CANONICAL_ROLES.COLLEGE_ADMIN,
     CANONICAL_ROLES.TPO_PLACEMENT_OFFICER,
   ),
-  requireModulePermissions(PERMISSIONS.DEPARTMENT_STUDENT_VIEW),
   getDepartmentCoordinatorOverviewHandler,
 );
 

@@ -1,29 +1,82 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { FiCheck, FiRefreshCw, FiUsers, FiX } from "react-icons/fi";
+import { FiCheck, FiPlus, FiRefreshCw, FiUserPlus, FiUsers, FiX } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
 
 export default function AlumniVerificationPage() {
   const [alumni, setAlumni] = useState([]);
+  const [mentors, setMentors] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [remarksById, setRemarksById] = useState({});
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [addForm, setAddForm] = useState({
+    full_name: "",
+    department: "",
+    graduation_year: "2024",
+    current_role: "",
+    current_company: "",
+    is_mentor: true,
+  });
+  const [assignForm, setAssignForm] = useState({
+    mentor_id: "",
+    student_id: "",
+    duration_weeks: 12,
+  });
 
   const loadData = async () => {
     setLoading(true);
     try {
       const qs = statusFilter ? `?verification_status=${encodeURIComponent(statusFilter)}` : "";
-      const [dirRes, analyticsRes] = await Promise.all([
+      const [dirRes, analyticsRes, mentorsRes] = await Promise.all([
         customFetch.get(`/alumni/directory${qs}`),
         customFetch.get("/alumni/analytics").catch(() => ({ data: null })),
+        customFetch.get("/mentorship/mentors").catch(() => ({ data: { data: [] } })),
       ]);
       setAlumni(dirRes?.data?.alumni || []);
       setAnalytics(analyticsRes?.data?.analytics || analyticsRes?.data || null);
+      setMentors(mentorsRes?.data?.data || []);
     } catch (err) {
       toast.error(err?.response?.data?.msg || "Failed to load alumni verification queue");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAddAlumni = async (e) => {
+    e.preventDefault();
+    if (!addForm.full_name.trim()) return toast.error("Full name is required");
+    try {
+      await customFetch.post("/alumni/register", {
+        ...addForm,
+        graduation_year: addForm.graduation_year ? Number(addForm.graduation_year) : null,
+      });
+      toast.success("Alumni profile added & verified");
+      setAddForm({ full_name: "", department: "", graduation_year: "2024", current_role: "", current_company: "", is_mentor: true });
+      setShowAddForm(false);
+      loadData();
+    } catch (err) {
+      toast.error(err?.response?.data?.msg || "Failed to add alumni");
+    }
+  };
+
+  const handleAssignMentor = async (e) => {
+    e.preventDefault();
+    if (!assignForm.mentor_id || !assignForm.student_id.trim()) {
+      return toast.error("Select a mentor and enter Student ID");
+    }
+    try {
+      await customFetch.post("/mentorship/assignments", {
+        mentor_id: assignForm.mentor_id,
+        student_id: assignForm.student_id.trim(),
+        duration_weeks: Number(assignForm.duration_weeks) || 12,
+      });
+      toast.success("Alumni mentor assigned to student");
+      setAssignForm({ mentor_id: "", student_id: "", duration_weeks: 12 });
+      loadData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.response?.data?.msg || "Failed to assign mentor");
     }
   };
 
@@ -70,6 +123,13 @@ export default function AlumniVerificationPage() {
           </select>
           <button
             type="button"
+            onClick={() => setShowAddForm((v) => !v)}
+            className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold inline-flex items-center gap-1.5 hover:bg-indigo-700"
+          >
+            <FiPlus /> {showAddForm ? "Close" : "Add Alumni"}
+          </button>
+          <button
+            type="button"
             onClick={loadData}
             className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold inline-flex items-center gap-1.5 hover:bg-slate-50"
           >
@@ -77,6 +137,101 @@ export default function AlumniVerificationPage() {
           </button>
         </div>
       </div>
+
+      {showAddForm && (
+        <form onSubmit={handleAddAlumni} className="bg-white rounded-2xl border border-indigo-200 p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input
+            type="text"
+            required
+            placeholder="Alumni Full Name *"
+            value={addForm.full_name}
+            onChange={(e) => setAddForm((p) => ({ ...p, full_name: e.target.value }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200"
+          />
+          <input
+            type="text"
+            placeholder="Department"
+            value={addForm.department}
+            onChange={(e) => setAddForm((p) => ({ ...p, department: e.target.value }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200"
+          />
+          <input
+            type="number"
+            placeholder="Graduation Year"
+            value={addForm.graduation_year}
+            onChange={(e) => setAddForm((p) => ({ ...p, graduation_year: e.target.value }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200"
+          />
+          <input
+            type="text"
+            placeholder="Current Role"
+            value={addForm.current_role}
+            onChange={(e) => setAddForm((p) => ({ ...p, current_role: e.target.value }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200"
+          />
+          <input
+            type="text"
+            placeholder="Current Company"
+            value={addForm.current_company}
+            onChange={(e) => setAddForm((p) => ({ ...p, current_company: e.target.value }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={addForm.is_mentor}
+                onChange={(e) => setAddForm((p) => ({ ...p, is_mentor: e.target.checked }))}
+              />
+              Mentor Opt-in
+            </label>
+            <button type="submit" className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">
+              Save Alumni
+            </button>
+          </div>
+        </form>
+      )}
+
+      <form onSubmit={handleAssignMentor} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+        <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+          <FiUserPlus className="text-indigo-600" /> Assign Alumni Mentor to Student
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <select
+            required
+            value={assignForm.mentor_id}
+            onChange={(e) => setAssignForm((p) => ({ ...p, mentor_id: e.target.value }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white"
+          >
+            <option value="">Select Active Mentor...</option>
+            {mentors.map((m) => (
+              <option key={m._id} value={m._id}>
+                {m.alumni_id?.full_name || m.designation || "Mentor"} ({m.current_company || "Alumni"})
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            required
+            placeholder="Student ID *"
+            value={assignForm.student_id}
+            onChange={(e) => setAssignForm((p) => ({ ...p, student_id: e.target.value }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200"
+          />
+          <input
+            type="number"
+            min={1}
+            max={52}
+            placeholder="Duration (weeks)"
+            value={assignForm.duration_weeks}
+            onChange={(e) => setAssignForm((p) => ({ ...p, duration_weeks: Number(e.target.value) }))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200"
+          />
+          <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">
+            Assign Mentor
+          </button>
+        </div>
+      </form>
 
       {analytics && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

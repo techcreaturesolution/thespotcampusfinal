@@ -5,6 +5,7 @@ import customFetch from "../../utils/customFetch";
 
 export default function DmsVerificationPage() {
   const [analytics, setAnalytics] = useState(null);
+  const [queueDocs, setQueueDocs] = useState([]);
   const [expiringDocs, setExpiringDocs] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -15,12 +16,14 @@ export default function DmsVerificationPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [analyticsRes, expiringRes, catRes] = await Promise.all([
+      const [analyticsRes, queueRes, expiringRes, catRes] = await Promise.all([
         customFetch.get("/documents/analytics"),
+        customFetch.get("/documents/queue").catch(() => ({ data: { data: [] } })),
         customFetch.get("/documents/expiring?days=365").catch(() => ({ data: { data: [] } })),
         customFetch.get("/documents/categories").catch(() => ({ data: { data: [] } })),
       ]);
       setAnalytics(analyticsRes?.data?.data || analyticsRes?.data || null);
+      setQueueDocs(queueRes?.data?.data || []);
       setExpiringDocs(expiringRes?.data?.data || []);
       setCategories(catRes?.data?.data || []);
     } catch (err) {
@@ -112,6 +115,39 @@ export default function DmsVerificationPage() {
           ))}
         </div>
       )}
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h2 className="text-sm font-bold text-slate-900">Pending Verification Queue ({queueDocs.length})</h2>
+        {queueDocs.length === 0 ? (
+          <p className="text-slate-500">No documents pending verification.</p>
+        ) : (
+          <div className="space-y-2">
+            {queueDocs.map((doc) => (
+              <div key={doc._id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50">
+                <div>
+                  <div className="font-semibold text-slate-900">Document ID: {String(doc.document_id)}</div>
+                  <div className="text-[11px] text-slate-500">Status: {doc.status}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Remarks / reason..."
+                    value={reasonById[doc.document_id] || ""}
+                    onChange={(e) => setReasonById((p) => ({ ...p, [doc.document_id]: e.target.value }))}
+                    className="rounded-lg border border-slate-200 px-2 py-1 bg-white"
+                  />
+                  <button type="button" onClick={() => handleAction(String(doc.document_id), "verify", reasonById[doc.document_id])} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold inline-flex items-center gap-1">
+                    <FiCheck /> Verify
+                  </button>
+                  <button type="button" onClick={() => handleAction(String(doc.document_id), "reject", reasonById[doc.document_id])} className="px-2.5 py-1 rounded bg-rose-600 text-white font-bold inline-flex items-center gap-1">
+                    <FiX /> Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <h2 className="font-bold text-sm text-slate-900">Quick Document Verification by ID</h2>

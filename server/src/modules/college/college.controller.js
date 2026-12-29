@@ -179,12 +179,19 @@ export const updateStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.params;
 
+    const existingCollege = await tbl_college.findById(id);
+    if (!existingCollege) throw new NotFoundError(`No college with id: ${id}`);
+
+    const isUniversity = req.user?.canonicalRole === "University Admin" || req.user?.role === "University";
+    if (isUniversity && String(existingCollege.college_university_id) !== String(req.user.userId)) {
+      return res.status(StatusCodes.FORBIDDEN).json({ msg: "Cannot modify status of a college outside your university" });
+    }
+
     const updatedCollege = await tbl_college.findByIdAndUpdate(
       id,
       { college_verified: status },
       { new: true }
     );
-    if (!updatedCollege) throw new NotFoundError(`No college with id: ${id}`);
 
     res.status(StatusCodes.OK).json({ msg: "College status modified", college: updatedCollege });
   } catch (error) {

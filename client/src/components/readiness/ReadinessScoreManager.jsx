@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FiAward, FiRefreshCw, FiSliders } from "react-icons/fi";
 import customFetch from "../../utils/customFetch";
+import { hasAllowedRole } from "../../common/utils/roleUtils";
 import ScoreComponentManager from "./ScoreComponentManager";
 import AcademicReadinessPanel from "./AcademicReadinessPanel";
 import TechnicalReadinessPanel from "./TechnicalReadinessPanel";
@@ -13,7 +14,7 @@ import RecommendationsPanel from "./RecommendationsPanel";
 import ScoreHistoryPanel from "./ScoreHistoryPanel";
 
 const ReadinessScoreManager = ({ userRole = "TPO" }) => {
-  const isCoordinator = ["Admin", "TPO", "College"].includes(userRole);
+  const isCoordinator = hasAllowedRole(userRole, ["Admin", "TPO", "College", "Academic & Training Coordinator"]);
   const [overview, setOverview] = useState(null);
   const [config, setConfig] = useState(null);
   const [levelFilter, setLevelFilter] = useState("");
