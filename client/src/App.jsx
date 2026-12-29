@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from "react";
 import {
   createBrowserRouter,
+  Navigate,
   RouterProvider,
 } from "react-router-dom";
 
@@ -127,8 +128,6 @@ const PlacementPolicyPage = lazy(() => import("./tpo/pages/PlacementPolicyPage")
 const DocumentManagementPage = lazy(() => import("./student/pages/preparation/DocumentManagementPage"));
 const MultiInstitutionCampaignsPage = lazy(() => import("./recruiter/pages/MultiInstitutionCampaignsPage"));
 const CalendarIntegrationsPage = lazy(() => import("./student/pages/preparation/CalendarIntegrationsPage"));
-const EnterpriseApiPage = lazy(() => import("./admin/pages/EnterpriseApiPage"));
-const EnterpriseAccessPage = lazy(() => import("./admin/pages/EnterpriseAccessPage"));
 const StudentPracticeDashboard = lazy(() => import("./student/pages/preparation/StudentPracticeDashboard"));
 const StudentImprovementReports = lazy(() => import("./student/pages/preparation/StudentImprovementReports"));
 const StudentPracticeHistory = lazy(() => import("./student/pages/preparation/StudentPracticeHistory"));
@@ -239,6 +238,10 @@ const router = createBrowserRouter([
   {
     path: "/forbidden",
     element: <ForbiddenPage />,
+  },
+  {
+    path: "/placement-drives",
+    element: <Navigate to="/dashboard/student/placement-drives" replace />,
   },
   {
     path: "/dashboard",

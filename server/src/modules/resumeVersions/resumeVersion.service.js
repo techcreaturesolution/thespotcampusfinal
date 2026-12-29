@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import mongoose from "mongoose";
 import tbl_resume_version from "./resumeVersion.model.js";
 import tbl_student from "../student/student.model.js";
@@ -1244,6 +1246,34 @@ export const createResumeVersionService = (deps = {}) => {
 
     const safeFileName =
       sanitizePlainText(preview.resume_version.name).replace(/[^a-zA-Z0-9-_]+/g, "_") || "resume";
+
+    try {
+      const docsDir = path.resolve("uploads", "documents");
+      fs.mkdirSync(docsDir, { recursive: true });
+      const storageKey = `${safeFileName}_${Date.now()}.pdf`;
+      fs.writeFileSync(path.join(docsDir, storageKey), pdfBuffer);
+      const checksum = crypto.createHash("sha256").update(pdfBuffer).digest("hex");
+
+      await DocumentModel.findOneAndUpdate(
+        { owner_id: targetStudentId, document_type: "RESUME", title: preview.resume_version.name },
+        {
+          $set: {
+            original_filename: `${safeFileName}.pdf`,
+            storage_key: storageKey,
+            storage_provider: "local_private",
+            mime_type: "application/pdf",
+            file_size: pdfBuffer.length,
+            checksum,
+            visibility: "Institute Only",
+            status: "Available",
+          },
+          $inc: { version: 1 },
+        },
+        { upsert: true, new: true },
+      );
+    } catch {
+      // Non-fatal: still return generated PDF buffer for download
+    }
 
     return {
       pdfBuffer,

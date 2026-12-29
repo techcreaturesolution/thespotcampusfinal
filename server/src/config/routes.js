@@ -71,8 +71,6 @@ import PlacementPolicyRouter from "../modules/placementPolicy/placementPolicy.ro
 import RecruiterPortalRouter from "../modules/recruiterPortal/recruiterPortal.route.js";
 import MultiInstitutionRouter from "../modules/multiInstitution/multiInstitution.route.js";
 import CalendarIntegrationsRouter from "../modules/calendarIntegrations/calendarIntegration.route.js";
-import EnterpriseApiRouter from "../modules/enterpriseApi/enterpriseApi.route.js";
-import EnterpriseAccessRouter from "../modules/enterpriseAccess/enterpriseAccess.route.js";
 import UploadRouter from "../modules/upload/upload.route.js";
 import JobFinderRouter from "../modules/jobFinder/jobFinder.route.js";
 import AcademicProfileRouter from "../modules/academicProfile/academicProfile.route.js";
@@ -162,8 +160,6 @@ export function createApiRouter() {
   router.use("/recruiter", authenticateUser, RecruiterPortalRouter);
   router.use("/multi-institution", authenticateUser, MultiInstitutionRouter);
   router.use("/calendar-integrations", authenticateUser, CalendarIntegrationsRouter);
-  router.use("/enterprise-api", authenticateUser, EnterpriseApiRouter);
-  router.use("/enterprise-access", authenticateUser, EnterpriseAccessRouter);
   router.use("/upload", UploadRouter);
   router.use("/company", CompanyRouter);
   router.use("/companies", authenticateUser, CompanyMasterRouter);

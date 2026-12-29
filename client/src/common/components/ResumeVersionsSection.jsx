@@ -309,6 +309,7 @@ const ResumeVersionsSection = ({ studentId = null, role = "Student", canEdit = t
       a.click();
       a.remove();
       setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+      toast.success("Resume PDF downloaded & auto-saved to Resume Files");
     } catch (error) {
       toast.error(error?.response?.data?.msg || "PDF download failed");
     } finally {

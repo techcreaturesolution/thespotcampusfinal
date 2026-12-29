@@ -141,8 +141,6 @@ const DashboardLayout = () => {
         { path: "/dashboard/admin/reports", icon: <FiFileText />, label: "Reports" },
         { path: "/dashboard/admin/ai-governance", icon: <FiCpu />, label: "AI Governance" },
         { path: "/dashboard/admin/role-permissions", icon: <FiShield />, label: "Roles & Permissions" },
-        { path: "/dashboard/admin/enterprise-api", icon: <FiCpu />, label: "Enterprise API" },
-        { path: "/dashboard/admin/enterprise-access", icon: <FiShield />, label: "Enterprise Access" },
         { path: "/dashboard/notifications", icon: <FiBell />, label: "Notifications" },
         { path: "/dashboard/admin/audit-logs", icon: <FiShield />, label: "Audit Logs" },
         { path: "/dashboard/settings", icon: <FiCpu />, label: "Settings" },

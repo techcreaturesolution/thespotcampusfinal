@@ -39,17 +39,17 @@ import * as mig029 from "../src/migrations/20261208_005_skill_gap_analysis_index
 import * as mig030 from "../src/migrations/20261208_006_improvement_recommendations_indexes.js";
 
 describe("Migration Runner & Step 10 Migrations", () => {
-  it("discovers all 68 migrations in deterministic order with unique IDs and checksums", async () => {
+  it("discovers all 66 migrations in deterministic order with unique IDs and checksums", async () => {
     const migrations = await loadMigrations();
-    assert.equal(migrations.length, 68);
+    assert.equal(migrations.length, 66);
 
     const ids = migrations.map((m) => m.id);
-    assert.equal(new Set(ids).size, 68);
+    assert.equal(new Set(ids).size, 66);
 
     const numericCount = migrations.filter((m) => /^\d{3}_/.test(m.file)).length;
     const datedCount = migrations.filter((m) => /^\d{8}_\d{3}_/.test(m.file)).length;
     assert.equal(numericCount, 16);
-    assert.equal(datedCount, 52);
+    assert.equal(datedCount, 50);
 
     // Numeric migrations (001..015) must precede date-prefixed migrations (20261204_* / 20261207_*)
     const firstDatedIndex = migrations.findIndex((m) => /^\d{8}_\d{3}_/.test(m.file));
